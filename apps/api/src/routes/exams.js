@@ -29,7 +29,7 @@ router.post('/', async (req, res, next) => {
     const ids = selected.rows.map(row => row.id);
     const result = await query(
       `INSERT INTO exam_sessions (user_id, question_ids, duration_minutes, status, expires_at)
-       VALUES ($1,$2,$3,'in_progress',NOW()+($3 * INTERVAL '1 minute'))
+       VALUES ($1,$2,$3,'in_progress',NOW()+make_interval(mins => $3))
        RETURNING id, duration_minutes, started_at, expires_at`,
       [req.user.sub, ids, durationMinutes]
     );
