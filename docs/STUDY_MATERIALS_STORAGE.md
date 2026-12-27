@@ -3,7 +3,8 @@
 The feature uses Cloudinary Free for file bytes and Neon PostgreSQL for metadata.
 
 ## Render API environment variables
-Set these in the EthioPrep API service (never expose API_SECRET to the browser):
+Set either the single CLOUDINARY_URL variable (format: cloudinary://API_KEY:API_SECRET@CLOUD_NAME) or all three split variables below in the EthioPrep API service. Never expose the API secret to the browser.
+- CLOUDINARY_URL (recommended when using the Cloudinary credentials URL)
 - CLOUDINARY_CLOUD_NAME
 - CLOUDINARY_API_KEY
 - CLOUDINARY_API_SECRET
