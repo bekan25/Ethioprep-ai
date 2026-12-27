@@ -33,11 +33,12 @@ router.post('/attempts', requireAuth, async (req, res, next) => {
       return res.status(400).json({ error: 'Invalid attempt payload.' });
     }
     const question = await query(
-      'SELECT correct_option, explanation FROM questions WHERE id = $1 AND is_published = true',
+      'SELECT correct_option, explanation, options FROM questions WHERE id = $1 AND is_published = true',
       [questionId]
     );
     if (!question.rows[0]) return res.status(404).json({ error: 'Question not found.' });
-    const { correct_option: correctOption, explanation } = question.rows[0];
+    const { correct_option: correctOption, explanation, options } = question.rows[0];
+    if (selectedOption >= options.length) return res.status(400).json({ error: 'Selected option is outside the available answers.' });
     const isCorrect = selectedOption === correctOption;
     const result = await query(
       'INSERT INTO attempts (user_id, question_id, selected_option, is_correct, duration_seconds) VALUES ($1,$2,$3,$4,$5) RETURNING id, created_at',
