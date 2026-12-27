@@ -43,6 +43,7 @@ jobs:
           PGPASSWORD=postgres psql -h 127.0.0.1 -U postgres -d ethioprep_test -v ON_ERROR_STOP=1 -f apps/api/db/schema.sql
           PGPASSWORD=postgres psql -h 127.0.0.1 -U postgres -d ethioprep_test -v ON_ERROR_STOP=1 -f apps/api/db/exams.sql
           PGPASSWORD=postgres psql -h 127.0.0.1 -U postgres -d ethioprep_test -v ON_ERROR_STOP=1 -f apps/api/db/curriculum_questions.sql
+          PGPASSWORD=postgres psql -h 127.0.0.1 -U postgres -d ethioprep_test -v ON_ERROR_STOP=1 -f apps/api/db/attempt_sync.sql
           PGPASSWORD=postgres psql -h 127.0.0.1 -U postgres -d ethioprep_test -v ON_ERROR_STOP=1 -f apps/api/db/seed.sql
       - run: npm run typecheck
       - run: npm run test
