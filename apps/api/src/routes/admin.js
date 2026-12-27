@@ -104,8 +104,8 @@ router.patch('/questions/:id/review', async (req, res, next) => {
     const parsed = z.object({ status: z.enum(['approved','rejected']), notes: z.string().trim().min(10).max(2000) }).safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: 'Provide an approval or rejection decision and at least 10 characters of review notes.' });
     const result = await query(
-      'UPDATE questions SET review_status=$1,review_notes=$2,reviewed_by=$3,reviewed_at=NOW(),is_published=CASE WHEN $1=\'rejected\' THEN false ELSE is_published END WHERE id=$4 RETURNING id,review_status,review_notes,reviewed_at',
-      [parsed.data.status,parsed.data.notes,req.user.sub,req.params.id]
+      'UPDATE questions SET review_status=$1,review_notes=$2,reviewed_by=$3,reviewed_at=NOW(),is_published=CASE WHEN $5 THEN false ELSE is_published END WHERE id=$4 RETURNING id,review_status,review_notes,reviewed_at',
+      [parsed.data.status,parsed.data.notes,req.user.sub,req.params.id,parsed.data.status === 'rejected']
     );
     if (!result.rows[0]) return res.status(404).json({ error: 'Question not found.' });
     return res.json({ question: result.rows[0] });
