@@ -1,0 +1,10 @@
+{
+  "name": "EthioPrep AI",
+  "short_name": "EthioPrep",
+  "description": "Offline-first Grade 12 entrance exam preparation.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f4f6fb",
+  "theme_color": "#101b35",
+  "icons": []
+}
