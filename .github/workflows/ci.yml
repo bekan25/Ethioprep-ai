@@ -34,6 +34,10 @@ jobs:
         with:
           node-version: 22
       - run: npm install
+      - name: Report dependency advisories
+        run: |
+          npm audit --json > /tmp/npm-audit.json || true
+          node -e "const a=require('/tmp/npm-audit.json'); for (const [name,v] of Object.entries(a.vulnerabilities||{})) console.log(name, v.severity, 'range='+v.range, 'fix='+JSON.stringify(v.fixAvailable), 'via='+v.via.map(x=>typeof x==='string'?x:x.title).join('; ')); console.log('Counts:', JSON.stringify(a.metadata?.vulnerabilities||{}))"
       - name: Apply test database schema
         run: |
           PGPASSWORD=postgres psql -h 127.0.0.1 -U postgres -d ethioprep_test -v ON_ERROR_STOP=1 -f apps/api/db/schema.sql
