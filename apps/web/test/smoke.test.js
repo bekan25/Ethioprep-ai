@@ -7,12 +7,16 @@ import { dirname, resolve } from 'node:path';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 test('real authenticated app contains the primary learning areas', async () => {
-  const source = await readFile(resolve(root, 'src/AuthApp.tsx'), 'utf8');
+  const authApp = await readFile(resolve(root, 'src/AuthApp.tsx'), 'utf8');
+  const studentPage = await readFile(resolve(root, 'src/pages/StudentPage.tsx'), 'utf8');
+  const adminPage = await readFile(resolve(root, 'src/pages/AdminPage.tsx'), 'utf8');
   const authPage = await readFile(resolve(root, 'src/pages/AuthPage.tsx'), 'utf8');
-  for (const section of ['Timed practice exam', 'Offline question packs', 'AI study tutor', 'Exam history', 'Admin dashboard']) {
-    assert.ok(source.includes(section), `Missing learning area: ${section}`);
+  assert.ok(authApp.includes('StudentPage') && authApp.includes('AdminPage'));
+  for (const section of ['Timed practice exam', 'Offline question packs', 'AI study tutor', 'Exam history']) {
+    assert.ok(studentPage.includes(section), `Missing student learning area: ${section}`);
   }
-  for (const mode of ['login', 'register', 'forgot', 'reset']) assert.ok(authPage.includes(mode));
+  assert.ok(adminPage.includes('Admin dashboard'));
+  for (const mode of ['login', 'register', 'forgot', 'reset', 'offline']) assert.ok(authPage.includes(mode));
 });
 
 test('PWA manifest and generated service worker registration are configured', async () => {
