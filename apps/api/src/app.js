@@ -5,6 +5,7 @@ import rateLimit from 'express-rate-limit';
 import { config } from './config.js';
 import authRoutes from './routes/auth.js';
 import learningRoutes from './routes/learning.js';
+import examsRoutes from './routes/exams.js';
 import tutorRoutes from './routes/tutor.js';
 import adminRoutes from './routes/admin.js';
 
@@ -17,6 +18,7 @@ app.use('/api', rateLimit({ windowMs: 15 * 60 * 1000, limit: 300, standardHeader
 app.get('/api/health', (_req, res) => res.json({ status: 'ok', service: 'ethioprep-api', timestamp: new Date().toISOString() }));
 app.use('/api/auth', rateLimit({ windowMs: 15 * 60 * 1000, limit: 20 }), authRoutes);
 app.use('/api/learning', learningRoutes);
+app.use('/api/exams', examsRoutes);
 app.use('/api/tutor', tutorRoutes);
 app.use('/api/admin', adminRoutes);
 app.use((_req, res) => res.status(404).json({ error: 'Route not found.' }));
