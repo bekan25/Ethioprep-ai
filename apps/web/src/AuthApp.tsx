@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { api } from './api';
+import { api, setAccessToken } from './api';
 import MaterialsAdmin from './MaterialsAdmin';
 import MaterialsStudent from './MaterialsStudent';
-import { listOfflinePacks, listPendingAttempts, queueOfflineAttempt, removePendingAttempt, saveOfflinePack, type OfflinePack } from './offline';
+import { clearOfflineProfile, getOfflineProfile, listOfflinePacks, listPendingAttempts, queueOfflineAttempt, removePendingAttempt, saveOfflinePack, saveOfflineProfile, type OfflinePack } from './offline';
 
 type User={id:string;name:string;email:string;role:'student'|'admin'};
 type Subject={id:string;code:string;name:string;track:string;description:string;is_published?:boolean;chapters?:number;questions?:number};
@@ -17,10 +17,42 @@ const muted:React.CSSProperties={color:'#718096',fontSize:13};
 function Shell({children,title,subtitle,logout,user}:{children:React.ReactNode;title:string;subtitle:string;logout:()=>void;user:User}){return <div style={{minHeight:'100vh',background:'#f5f7fb',color:'#18243a',fontFamily:'Inter,system-ui,sans-serif'}}><header style={{background:'#fff',borderBottom:'1px solid #e8edf4',padding:'16px clamp(18px,5vw,64px)',display:'flex',justifyContent:'space-between',alignItems:'center',gap:12}}><div><b style={{fontSize:20}}>EthioPrep <span style={{color:'#3157d5'}}>AI</span></b><div style={muted}>LEARN WITH PURPOSE · ETHIOPIA</div></div><div style={{display:'flex',alignItems:'center',gap:14}}><span style={muted}>{user.name} · {user.role}</span><button onClick={logout} style={{...btn,background:'#eef2ff',color:'#3157d5'}}>Sign out</button></div></header><main style={{maxWidth:1100,margin:'auto',padding:'34px 20px'}}><div style={{marginBottom:24}}><div style={{...muted,letterSpacing:1}}>{subtitle}</div><h1 style={{fontSize:30,margin:'7px 0'}}>{title}</h1></div>{children}</main></div>}
 export default function AuthApp(){
  const [user,setUser]=useState<User|null>(null),[token,setToken]=useState(''),[mode,setMode]=useState<'login'|'register'>('login'),[name,setName]=useState(''),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false);
- useEffect(()=>{const t=sessionStorage.getItem('ethioprep_token');const raw=sessionStorage.getItem('ethioprep_user');if(t&&raw){try{setToken(t);setUser(JSON.parse(raw));}catch{sessionStorage.clear();}}},[]);
- async function submit(e:React.FormEvent){e.preventDefault();setBusy(true);setError('');try{const data=await api<{token:string;user:User}>('/auth/'+mode,{method:'POST',body:JSON.stringify(mode==='register'?{name,email,password}:{email,password})});sessionStorage.setItem('ethioprep_token',data.token);sessionStorage.setItem('ethioprep_user',JSON.stringify(data.user));setToken(data.token);setUser(data.user);}catch(err){setError(err instanceof Error?err.message:'Unable to sign in.');}finally{setBusy(false);}}
- function logout(){sessionStorage.removeItem('ethioprep_token');sessionStorage.removeItem('ethioprep_user');setToken('');setUser(null);}
- if(!user||!token)return <div style={{minHeight:'100vh',display:'grid',gridTemplateColumns:'minmax(0,1fr) minmax(320px,460px)',background:'#f5f7fb',fontFamily:'Inter,system-ui,sans-serif',color:'#18243a'}}><section style={{padding:'8vw',background:'linear-gradient(140deg,#14284b,#3157d5)',color:'#fff',display:'flex',flexDirection:'column',justifyContent:'center'}}><div style={{fontSize:14,letterSpacing:2}}>ETHIOPREP AI · ETHIOPIA</div><h1 style={{fontSize:'clamp(36px,5vw,64px)',lineHeight:1.08,margin:'22px 0'}}>Your next step<br/>starts <span style={{color:'#b9d1ff'}}>here.</span></h1><p style={{fontSize:18,lineHeight:1.7,maxWidth:510,color:'#dce6ff'}}>Prepare with structured subjects, practice questions and measurable progress. Study with purpose, one topic at a time.</p><div style={{marginTop:28,color:'#dce6ff'}}>English · Afaan Oromoo · አማርኛ</div></section><section style={{display:'grid',placeItems:'center',padding:24}}><form onSubmit={submit} style={{...panel,width:'min(100%,390px)',boxSizing:'border-box'}}><div style={{fontSize:13,color:'#3157d5',fontWeight:800,letterSpacing:1}}>WELCOME TO ETHIOPREP</div><h2 style={{fontSize:27,margin:'8px 0 4px'}}>{mode==='login'?'Sign in':'Create your account'}</h2><p style={muted}>{mode==='login'?'Continue your exam preparation.':'Start your learning journey today.'}</p>{mode==='register'&&<label style={{display:'block',marginTop:16}}>Full name<input required minLength={2} maxLength={80} value={name} onChange={e=>setName(e.target.value)} style={field}/></label>}<label style={{display:'block',marginTop:16}}>Email<input required type="email" value={email} onChange={e=>setEmail(e.target.value)} style={field}/></label><label style={{display:'block',marginTop:16}}>Password<input required minLength={mode==='register'?8:1} type="password" value={password} onChange={e=>setPassword(e.target.value)} style={field}/></label>{error&&<p style={{color:'#b42318',fontSize:13}}>{error}</p>}<button disabled={busy} type="submit" style={{...btn,width:'100%',marginTop:22,opacity:busy ? 0.65 : 1}}>{busy?'Please wait…':mode==='login'?'Sign in':'Create account'}</button><p style={{...muted,textAlign:'center',marginTop:18}}>{mode==='login'?'New to EthioPrep?':'Already have an account?'} <button type="button" onClick={()=>{setMode(mode==='login'?'register':'login');setError('');}} style={{border:0,background:'none',color:'#3157d5',fontWeight:700,cursor:'pointer'}}>{mode==='login'?'Create account':'Sign in'}</button></p><p style={{...muted,textAlign:'center'}}>Admin access is assigned securely by an existing administrator.</p></form></section></div>;
+ useEffect(()=>{
+  let active=true;
+  async function restoreSession(){
+    const legacyToken=sessionStorage.getItem('ethioprep_token');
+    if(legacyToken){
+      try{
+        const upgraded=await api<{token:string;user:User}>('/auth/upgrade',{},legacyToken);
+        sessionStorage.removeItem('ethioprep_token');
+        sessionStorage.removeItem('ethioprep_user');
+        setAccessToken(upgraded.token);
+        if(upgraded.user.role==='student')await saveOfflineProfile(upgraded.user);
+        if(active){setToken(upgraded.token);setUser(upgraded.user);}
+        return;
+      }catch{
+        sessionStorage.removeItem('ethioprep_token');
+        sessionStorage.removeItem('ethioprep_user');
+      }
+    }
+    try{
+      const restored=await api<{token:string;user:User}>('/auth/refresh',{method:'POST'});
+      setAccessToken(restored.token);
+      if(restored.user.role==='student')await saveOfflineProfile(restored.user);
+      if(active){setToken(restored.token);setUser(restored.user);}
+    }catch{
+      if(typeof navigator!=='undefined'&&!navigator.onLine){
+        const cached=await getOfflineProfile().catch(()=>null);
+        if(active&&cached)setUser(cached);
+      }
+    }
+  }
+  restoreSession();
+  return()=>{active=false;};
+},[]);
+ async function submit(e:React.FormEvent){e.preventDefault();setBusy(true);setError('');try{const data=await api<{token:string;user:User}>('/auth/'+mode,{method:'POST',body:JSON.stringify(mode==='register'?{name,email,password}:{email,password})});setAccessToken(data.token);if(data.user.role==='student')await saveOfflineProfile(data.user);setToken(data.token);setUser(data.user);}catch(err){setError(err instanceof Error?err.message:'Unable to sign in.');}finally{setBusy(false);}}
+ function logout(){if(typeof navigator==='undefined'||navigator.onLine)api('/auth/logout',{method:'POST'}).catch(()=>undefined);setAccessToken('');clearOfflineProfile().catch(()=>undefined);setToken('');setUser(null);}
+ if(!user)return <div style={{minHeight:'100vh',display:'grid',gridTemplateColumns:'minmax(0,1fr) minmax(320px,460px)',background:'#f5f7fb',fontFamily:'Inter,system-ui,sans-serif',color:'#18243a'}}><section style={{padding:'8vw',background:'linear-gradient(140deg,#14284b,#3157d5)',color:'#fff',display:'flex',flexDirection:'column',justifyContent:'center'}}><div style={{fontSize:14,letterSpacing:2}}>ETHIOPREP AI · ETHIOPIA</div><h1 style={{fontSize:'clamp(36px,5vw,64px)',lineHeight:1.08,margin:'22px 0'}}>Your next step<br/>starts <span style={{color:'#b9d1ff'}}>here.</span></h1><p style={{fontSize:18,lineHeight:1.7,maxWidth:510,color:'#dce6ff'}}>Prepare with structured subjects, practice questions and measurable progress. Study with purpose, one topic at a time.</p><div style={{marginTop:28,color:'#dce6ff'}}>English · Afaan Oromoo · አማርኛ</div></section><section style={{display:'grid',placeItems:'center',padding:24}}><form onSubmit={submit} style={{...panel,width:'min(100%,390px)',boxSizing:'border-box'}}><div style={{fontSize:13,color:'#3157d5',fontWeight:800,letterSpacing:1}}>WELCOME TO ETHIOPREP</div><h2 style={{fontSize:27,margin:'8px 0 4px'}}>{mode==='login'?'Sign in':'Create your account'}</h2><p style={muted}>{mode==='login'?'Continue your exam preparation.':'Start your learning journey today.'}</p>{mode==='register'&&<label style={{display:'block',marginTop:16}}>Full name<input required minLength={2} maxLength={80} value={name} onChange={e=>setName(e.target.value)} style={field}/></label>}<label style={{display:'block',marginTop:16}}>Email<input required type="email" value={email} onChange={e=>setEmail(e.target.value)} style={field}/></label><label style={{display:'block',marginTop:16}}>Password<input required minLength={mode==='register'?8:1} type="password" value={password} onChange={e=>setPassword(e.target.value)} style={field}/></label>{error&&<p style={{color:'#b42318',fontSize:13}}>{error}</p>}<button disabled={busy} type="submit" style={{...btn,width:'100%',marginTop:22,opacity:busy ? 0.65 : 1}}>{busy?'Please wait…':mode==='login'?'Sign in':'Create account'}</button><p style={{...muted,textAlign:'center',marginTop:18}}>{mode==='login'?'New to EthioPrep?':'Already have an account?'} <button type="button" onClick={()=>{setMode(mode==='login'?'register':'login');setError('');}} style={{border:0,background:'none',color:'#3157d5',fontWeight:700,cursor:'pointer'}}>{mode==='login'?'Create account':'Sign in'}</button></p><p style={{...muted,textAlign:'center'}}>Admin access is assigned securely by an existing administrator.</p></form></section></div>;
  return user.role==='admin'?<AdminPanel user={user} token={token} logout={logout}/>:<StudentPanel user={user} token={token} logout={logout}/>;
 }
 
