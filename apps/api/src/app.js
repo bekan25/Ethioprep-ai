@@ -2,6 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
+import { createHash } from 'node:crypto';
 import { config } from './config.js';
 import { query } from './db.js';
 import authRoutes from './routes/auth.js';
@@ -29,7 +30,23 @@ app.get('/api/health', async (_req, res) => {
     return res.status(503).json({ status: 'error', service: 'ethioprep-api', database: 'unavailable', timestamp: new Date().toISOString() });
   }
 });
-app.use('/api/auth', rateLimit({ windowMs: 15 * 60 * 1000, limit: 20 }), authRoutes);
+// Keep a generous network-level abuse ceiling, but enforce the strict login
+// threshold per normalized account so students sharing school Wi-Fi do not
+// consume one another's login attempts.
+const authNetworkLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 1200, standardHeaders: 'draft-7', legacyHeaders: false });
+const loginAccountLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 8,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  keyGenerator: req => {
+    const email = String(req.body?.email || '').trim().toLowerCase();
+    return createHash('sha256').update(email || 'missing-email').digest('hex');
+  }
+});
+app.use('/api/auth', authNetworkLimiter);
+app.use('/api/auth/login', loginAccountLimiter);
+
 app.use('/api/learning', learningRoutes);
 app.use('/api/exams', examsRoutes);
 app.use('/api/tutor', rateLimit({ windowMs: 60 * 1000, limit: 12, standardHeaders: 'draft-7', legacyHeaders: false }), tutorRoutes);
