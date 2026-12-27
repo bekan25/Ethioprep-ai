@@ -61,6 +61,11 @@ test('student auth, admin authoring and server-graded exam flow persist in Postg
       questionIds.push((await created.json()).question.id);
     }
     for (const id of questionIds) {
+      const reviewed = await fetch(base + `/api/admin/questions/${id}/review`, {
+        method: 'PATCH', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + adminToken },
+        body: JSON.stringify({ status: 'approved', notes: 'CI verifies this generated fixture and its answer key.' })
+      });
+      assert.equal(reviewed.status, 200);
       const published = await fetch(base + `/api/admin/questions/${id}/publish`, {
         method: 'PATCH', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + adminToken },
         body: JSON.stringify({ published: true })
