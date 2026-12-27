@@ -36,10 +36,10 @@ export default function AuthApp(){
       
       if(active){setToken(restored.token);setUser(restored.user);}
     }catch{
-      if(typeof navigator!=='undefined'&&!navigator.onLine){
-        const cached=await getOfflineProfile().catch(()=>null);
-        if(active&&cached){setMode('offline');setEmail(cached.email);}
-      }
+      // A failed refresh may mean no network, a suspended API, or an expired
+      // server session. A cached student can still unlock local-only study packs.
+      const cached=await getOfflineProfile().catch(()=>null);
+      if(active&&cached){setMode('offline');setEmail(cached.email);}
     }
   }
   restoreSession();
