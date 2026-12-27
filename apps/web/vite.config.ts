@@ -8,9 +8,9 @@ function versionedServiceWorker(): Plugin {
     apply: 'build',
     generateBundle(_options, bundle) {
       const assets = Object.keys(bundle)
-        .filter(file => /\\.(?:js|css|woff2?|svg|png|jpe?g|webp|ico)$/i.test(file))
+        .filter(file => /\.(?:js|css|woff2?|svg|png|jpe?g|webp|ico)$/i.test(file))
         .sort();
-      const version = createHash('sha256').update(assets.join('\\n')).digest('hex').slice(0, 12);
+      const version = createHash('sha256').update(assets.join('\n')).digest('hex').slice(0, 12);
       const precache = ['/', '/index.html', '/manifest.webmanifest', ...assets.map(file => '/' + file)];
       const source = `
 const CACHE_PREFIX = 'ethioprep-shell-';
