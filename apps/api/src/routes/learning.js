@@ -1,4 +1,6 @@
 import { Router } from 'express';
+import { randomUUID } from 'node:crypto';
+import { z } from 'zod';
 import { query } from '../db.js';
 import { requireAuth } from '../middleware/auth.js';
 
@@ -28,10 +30,28 @@ router.get('/subjects/:subjectId/questions', async (req, res, next) => {
 // Correctness is always computed on the server; never trust a client-supplied score.
 router.post('/attempts', requireAuth, async (req, res, next) => {
   try {
-    const { questionId, selectedOption, durationSeconds } = req.body || {};
-    if (!questionId || !Number.isInteger(selectedOption) || selectedOption < 0) {
-      return res.status(400).json({ error: 'Invalid attempt payload.' });
+    const parsed = z.object({
+      questionId: z.string().uuid(),
+      selectedOption: z.number().int().min(0).max(5),
+      durationSeconds: z.number().int().min(0).max(3600).default(0),
+      clientAttemptId: z.string().uuid().optional()
+    }).safeParse(req.body || {});
+    if (!parsed.success) return res.status(400).json({ error: 'Invalid attempt payload.' });
+    const { questionId, selectedOption, durationSeconds } = parsed.data;
+    const clientAttemptId = parsed.data.clientAttemptId || randomUUID();
+
+    const existing = await query(
+      'SELECT a.id,a.question_id,a.selected_option,a.is_correct,a.created_at,q.correct_option,q.explanation,q.options FROM attempts a JOIN questions q ON q.id=a.question_id WHERE a.user_id=$1 AND a.client_attempt_id=$2',
+      [req.user.sub, clientAttemptId]
+    );
+    if (existing.rows[0]) {
+      const prior = existing.rows[0];
+      if (prior.question_id !== questionId || prior.selected_option !== selectedOption) {
+        return res.status(409).json({ error: 'This attempt ID was already used for a different answer.' });
+      }
+      return res.json({ attempt: { id: prior.id, created_at: prior.created_at }, isCorrect: prior.is_correct, correctOption: prior.correct_option, explanation: prior.explanation, replayed: true });
     }
+
     const question = await query(
       'SELECT correct_option, explanation, options FROM questions WHERE id = $1 AND is_published = true',
       [questionId]
@@ -41,10 +61,20 @@ router.post('/attempts', requireAuth, async (req, res, next) => {
     if (selectedOption >= options.length) return res.status(400).json({ error: 'Selected option is outside the available answers.' });
     const isCorrect = selectedOption === correctOption;
     const result = await query(
-      'INSERT INTO attempts (user_id, question_id, selected_option, is_correct, duration_seconds) VALUES ($1,$2,$3,$4,$5) RETURNING id, created_at',
-      [req.user.sub, questionId, selectedOption, isCorrect, Math.max(0, Math.min(Number(durationSeconds) || 0, 3600))]
+      'INSERT INTO attempts (user_id, question_id, selected_option, is_correct, duration_seconds, client_attempt_id) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (user_id,client_attempt_id) DO NOTHING RETURNING id,created_at',
+      [req.user.sub, questionId, selectedOption, isCorrect, durationSeconds, clientAttemptId]
     );
-    return res.status(201).json({ attempt: result.rows[0], isCorrect, correctOption, explanation });
+    if (!result.rows[0]) {
+      const prior = await query(
+        'SELECT id,question_id,selected_option,is_correct,created_at FROM attempts WHERE user_id=$1 AND client_attempt_id=$2',
+        [req.user.sub, clientAttemptId]
+      );
+      if (!prior.rows[0] || prior.rows[0].question_id !== questionId || prior.rows[0].selected_option !== selectedOption) {
+        return res.status(409).json({ error: 'This attempt ID conflicts with an existing answer.' });
+      }
+      return res.json({ attempt: { id: prior.rows[0].id, created_at: prior.rows[0].created_at }, isCorrect: prior.rows[0].is_correct, correctOption, explanation, replayed: true });
+    }
+    return res.status(201).json({ attempt: result.rows[0], isCorrect, correctOption, explanation, replayed: false });
   } catch (error) { return next(error); }
 });
 
