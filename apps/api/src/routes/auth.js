@@ -157,6 +157,83 @@ router.post('/logout', async (req, res, next) => {
   } catch (error) { return next(error); }
 });
 
+
+router.post('/password-reset/request', async (req, res, next) => {
+  try {
+    const parsed = z.object({ email: z.string().trim().email().max(160) }).safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: 'Enter a valid email address.' });
+    if (!config.resendApiKey || !config.emailFrom || !config.webAppUrl) {
+      return res.status(503).json({ error: 'Password reset email is not configured yet.' });
+    }
+
+    const result = await query('SELECT id,email FROM users WHERE email=$1', [parsed.data.email.toLowerCase()]);
+    const user = result.rows[0];
+    if (user) {
+      const rawToken = randomBytes(32).toString('base64url');
+      const expiresAt = new Date(Date.now() + 30 * 60 * 1000);
+      await query(
+        'INSERT INTO password_reset_tokens (user_id,token_hash,expires_at) VALUES ($1,$2,$3)',
+        [user.id, hashToken(rawToken), expiresAt]
+      );
+      const baseUrl = config.webAppUrl.split(',')[0].trim().replace(/\\/$/, '');
+      const resetUrl = baseUrl + '/?resetToken=' + encodeURIComponent(rawToken);
+      const sent = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer ' + config.resendApiKey,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          from: config.emailFrom,
+          to: [user.email],
+          subject: 'Reset your EthioPrep AI password',
+          html: `<p>We received a request to reset your EthioPrep AI password.</p><p><a href="${resetUrl}">Choose a new password</a></p><p>This link expires in 30 minutes and can be used once. If you did not request this, ignore this email.</p>`
+        })
+      });
+      if (!sent.ok) {
+        await query('UPDATE password_reset_tokens SET used_at=NOW() WHERE token_hash=$1', [hashToken(rawToken)]);
+        console.error('Password reset email provider returned status:', sent.status);
+        return res.status(503).json({ error: 'Password reset email could not be sent. Please try again later.' });
+      }
+    }
+    return res.status(202).json({ message: 'If an account exists for that email, a password reset link will be sent.' });
+  } catch (error) { return next(error); }
+});
+
+router.post('/password-reset/confirm', async (req, res, next) => {
+  const parsed = z.object({
+    token: z.string().min(30).max(200),
+    password: z.string().min(8).max(72)
+  }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'The reset link or new password is invalid.' });
+  if (!pool) return res.status(503).json({ error: 'Password reset is temporarily unavailable.' });
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const found = await client.query(
+      'SELECT id,user_id FROM password_reset_tokens WHERE token_hash=$1 AND used_at IS NULL AND expires_at>NOW() FOR UPDATE',
+      [hashToken(parsed.data.token)]
+    );
+    if (!found.rows[0]) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'This password reset link is invalid or has expired.' });
+    }
+    const passwordHash = await bcrypt.hash(parsed.data.password, 12);
+    await client.query('UPDATE users SET password_hash=$1 WHERE id=$2', [passwordHash, found.rows[0].user_id]);
+    await client.query('UPDATE password_reset_tokens SET used_at=NOW() WHERE id=$1', [found.rows[0].id]);
+    await client.query('UPDATE user_sessions SET revoked_at=NOW() WHERE user_id=$1 AND revoked_at IS NULL', [found.rows[0].user_id]);
+    await client.query('COMMIT');
+    clearRefreshCookie(res);
+    return res.json({ message: 'Password updated. Please sign in again.' });
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    return next(error);
+  } finally {
+    client.release();
+  }
+});
+
 router.get('/me', requireAuth, async (req, res, next) => {
   try {
     const result = await query('SELECT id, name, email, role, created_at FROM users WHERE id = $1', [req.user.sub]);
