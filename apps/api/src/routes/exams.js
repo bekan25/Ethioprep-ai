@@ -67,12 +67,13 @@ router.post('/:examId/submit', async (req, res, next) => {
       unique.set(answer.questionId, answer.selectedOption);
     }
     const keys = [...unique.keys()];
-    const correctRows = await client.query('SELECT id,correct_option,explanation FROM questions WHERE id=ANY($1::uuid[])', [keys]);
+    const correctRows = await client.query('SELECT id,correct_option,explanation,options FROM questions WHERE id=ANY($1::uuid[])', [keys]);
     const correctById = new Map(correctRows.rows.map(row => [row.id,row]));
     let correct = 0;
     for (const [questionId, selectedOption] of unique) {
       const item = correctById.get(questionId);
       if (!item) continue;
+      if (selectedOption >= item.options.length) { await client.query('ROLLBACK'); return res.status(400).json({ error: 'A selected option is outside the available answers.' }); }
       const isCorrect = selectedOption === item.correct_option;
       if (isCorrect) correct++;
       await client.query(
