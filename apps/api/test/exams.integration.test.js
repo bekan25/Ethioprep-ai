@@ -110,6 +110,12 @@ test('student auth, admin authoring and server-graded exam flow persist in Postg
     const result = (await submit.json()).result;
     assert.equal(result.score, 100);
     assert.equal(result.correct_count, 5);
+    const review = await fetch(base + `/api/exams/${exam.exam.id}/review`, { headers: { authorization: 'Bearer ' + adminToken } });
+    assert.equal(review.status, 200);
+    const reviewData = await review.json();
+    assert.equal(reviewData.answers.length, 5);
+    assert.equal(reviewData.answers[0].correct_option, 1);
+    assert.equal(reviewData.answers[0].explanation, 'The second option is correct.');
 
     const duplicate = await fetch(base + `/api/exams/${exam.exam.id}/submit`, {
       method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + adminToken },
