@@ -78,6 +78,12 @@ test('student auth, admin authoring and server-graded exam flow persist in Postg
       });
       assert.equal(published.status, 200);
     }
+    const hiddenSubjectExam = await fetch(base + '/api/exams', {
+      method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + adminToken },
+      body: JSON.stringify({ subjectId, questionCount: 5, durationMinutes: 5, difficulty: 'mixed' })
+    });
+    assert.equal(hiddenSubjectExam.status, 409, 'questions in unpublished subjects must not enter student exams');
+
     const publishSubject = await fetch(base + `/api/admin/subjects/${subjectId}/publish`, {
       method: 'PATCH', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + adminToken },
       body: JSON.stringify({ published: true })
@@ -95,6 +101,9 @@ test('student auth, admin authoring and server-graded exam flow persist in Postg
     assert.equal(start.status, 201);
     const exam = await start.json();
     assert.equal(exam.questions.length, 5);
+
+    const earlyReview = await fetch(base + `/api/exams/${exam.exam.id}/review`, { headers: { authorization: 'Bearer ' + adminToken } });
+    assert.equal(earlyReview.status, 409, 'answer keys must remain hidden until exam submission');
 
     const invalid = await fetch(base + `/api/exams/${exam.exam.id}/submit`, {
       method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + adminToken },
