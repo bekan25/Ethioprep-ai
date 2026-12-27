@@ -1,10 +1,12 @@
-import 'dotenv/config';
+import dotenv from 'dotenv';
 import pg from 'pg';
 import { readdir, readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 
 const { Pool } = pg;
+const here = dirname(fileURLToPath(import.meta.url));
+dotenv.config({ path: resolve(here, '../../../.env') });
 const connectionString = process.env.MIGRATION_DATABASE_URL ||
   process.env.DATABASE_URL_UNPOOLED ||
   process.env.DATABASE_URL ||
@@ -21,7 +23,6 @@ const pool = new Pool({
   connectionTimeoutMillis: 10000
 });
 
-const here = dirname(fileURLToPath(import.meta.url));
 const migrationDir = resolve(here, 'migrations');
 
 async function migrate() {
