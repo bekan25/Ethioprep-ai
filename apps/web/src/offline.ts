@@ -4,6 +4,11 @@ export type OfflineQuestion = {
   options: string[];
   difficulty: string;
   source_label: string;
+  grade_level?: number;
+  curriculum_version?: string;
+  language?: string;
+  source_type?: string;
+  source_year?: number | null;
   chapter_name?: string;
 };
 export type OfflinePack = {
