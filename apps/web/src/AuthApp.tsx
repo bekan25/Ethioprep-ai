@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from './api';
 import MaterialsAdmin from './MaterialsAdmin';
+import MaterialsStudent from './MaterialsStudent';
 import { listOfflinePacks, listPendingAttempts, queueOfflineAttempt, removePendingAttempt, saveOfflinePack, type OfflinePack } from './offline';
 
 type User={id:string;name:string;email:string;role:'student'|'admin'};
