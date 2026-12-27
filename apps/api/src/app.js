@@ -6,6 +6,7 @@ import { config } from './config.js';
 import authRoutes from './routes/auth.js';
 import learningRoutes from './routes/learning.js';
 import tutorRoutes from './routes/tutor.js';
+import adminRoutes from './routes/admin.js';
 
 export const app = express();
 app.disable('x-powered-by');
@@ -17,6 +18,7 @@ app.get('/api/health', (_req, res) => res.json({ status: 'ok', service: 'ethiopr
 app.use('/api/auth', rateLimit({ windowMs: 15 * 60 * 1000, limit: 20 }), authRoutes);
 app.use('/api/learning', learningRoutes);
 app.use('/api/tutor', tutorRoutes);
+app.use('/api/admin', adminRoutes);
 app.use((_req, res) => res.status(404).json({ error: 'Route not found.' }));
 app.use((error, _req, res, _next) => {
   console.error(error);
