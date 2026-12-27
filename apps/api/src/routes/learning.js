@@ -6,7 +6,7 @@ const router = Router();
 
 router.get('/subjects', async (_req, res, next) => {
   try {
-    const result = await query('SELECT id, name, code, track, description FROM subjects WHERE is_published = true ORDER BY sort_order, name');
+    const result = await query('SELECT id, code, name, track, description FROM subjects WHERE is_published = true ORDER BY sort_order, name');
     return res.json({ subjects: result.rows });
   } catch (error) { return next(error); }
 });
@@ -14,28 +14,36 @@ router.get('/subjects', async (_req, res, next) => {
 router.get('/subjects/:subjectId/questions', async (req, res, next) => {
   try {
     const result = await query(
-      `SELECT q.id, q.prompt, q.options, q.explanation, q.difficulty, q.source_label,
-              c.name AS chapter_name
+      `SELECT q.id, q.prompt, q.options, q.difficulty, q.source_label, c.name AS chapter_name
        FROM questions q JOIN chapters c ON c.id = q.chapter_id
-       WHERE c.subject_id = $1 AND q.is_published = true
+       WHERE (c.subject_id::text = $1 OR EXISTS (SELECT 1 FROM subjects s WHERE s.id = c.subject_id AND s.code = $1))
+         AND q.is_published = true
        ORDER BY q.created_at DESC LIMIT 100`,
       [req.params.subjectId]
     );
-    return res.json({ questions: result.rows.map(({ explanation, ...q }) => ({ ...q, explanation: null })) });
+    return res.json({ questions: result.rows });
   } catch (error) { return next(error); }
 });
 
+// Correctness is always computed on the server; never trust a client-supplied score.
 router.post('/attempts', requireAuth, async (req, res, next) => {
   try {
-    const { questionId, selectedOption, isCorrect, durationSeconds } = req.body || {};
-    if (!questionId || !Number.isInteger(selectedOption) || typeof isCorrect !== 'boolean') {
+    const { questionId, selectedOption, durationSeconds } = req.body || {};
+    if (!questionId || !Number.isInteger(selectedOption) || selectedOption < 0) {
       return res.status(400).json({ error: 'Invalid attempt payload.' });
     }
+    const question = await query(
+      'SELECT correct_option, explanation FROM questions WHERE id = $1 AND is_published = true',
+      [questionId]
+    );
+    if (!question.rows[0]) return res.status(404).json({ error: 'Question not found.' });
+    const { correct_option: correctOption, explanation } = question.rows[0];
+    const isCorrect = selectedOption === correctOption;
     const result = await query(
       'INSERT INTO attempts (user_id, question_id, selected_option, is_correct, duration_seconds) VALUES ($1,$2,$3,$4,$5) RETURNING id, created_at',
       [req.user.sub, questionId, selectedOption, isCorrect, Math.max(0, Math.min(Number(durationSeconds) || 0, 3600))]
     );
-    return res.status(201).json({ attempt: result.rows[0] });
+    return res.status(201).json({ attempt: result.rows[0], isCorrect, correctOption, explanation });
   } catch (error) { return next(error); }
 });
 
