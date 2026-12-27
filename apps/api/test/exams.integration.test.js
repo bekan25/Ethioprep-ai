@@ -126,6 +126,21 @@ test('student auth, admin authoring and server-graded exam flow persist in Postg
     assert.equal(reviewData.answers[0].correct_option, 1);
     assert.equal(reviewData.answers[0].explanation, 'The second option is correct.');
 
+    const clientAttemptId = crypto.randomUUID();
+    const attemptPayload = { questionId: exam.questions[0].id, selectedOption: 1, durationSeconds: 12, clientAttemptId };
+    const firstAttempt = await fetch(base + '/api/learning/attempts', {
+      method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + adminToken },
+      body: JSON.stringify(attemptPayload)
+    });
+    assert.equal(firstAttempt.status, 201);
+    assert.equal((await firstAttempt.json()).replayed, false);
+    const retriedAttempt = await fetch(base + '/api/learning/attempts', {
+      method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + adminToken },
+      body: JSON.stringify(attemptPayload)
+    });
+    assert.equal(retriedAttempt.status, 200);
+    assert.equal((await retriedAttempt.json()).replayed, true);
+
     const duplicate = await fetch(base + `/api/exams/${exam.exam.id}/submit`, {
       method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + adminToken },
       body: JSON.stringify({ answers: exam.questions.map(question => ({ questionId: question.id, selectedOption: 1 })) })
@@ -134,7 +149,9 @@ test('student auth, admin authoring and server-graded exam flow persist in Postg
 
     const progress = await fetch(base + '/api/learning/progress', { headers: { authorization: 'Bearer ' + adminToken } });
     assert.equal(progress.status, 200);
-    assert.equal((await progress.json()).progress.accuracy, 100);
+    const progressData = await progress.json();
+    assert.equal(progressData.progress.accuracy, 100);
+    assert.equal(progressData.progress.answered, 6);
     const history = await fetch(base + '/api/exams/history', { headers: { authorization: 'Bearer ' + adminToken } });
     assert.equal((await history.json()).exams.length, 1);
   } finally {
