@@ -3,14 +3,25 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
+
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-test('student app contains all primary learning areas', async () => {
-  const source = await readFile(resolve(root, 'src/App.tsx'), 'utf8');
-  for (const section of ['Overview', 'My subjects', 'Practice exam', 'AI tutor', 'Study plan']) assert.ok(source.includes(section));
+
+test('real authenticated app contains the primary learning areas', async () => {
+  const source = await readFile(resolve(root, 'src/AuthApp.tsx'), 'utf8');
+  const authPage = await readFile(resolve(root, 'src/pages/AuthPage.tsx'), 'utf8');
+  for (const section of ['Timed practice exam', 'Offline question packs', 'AI study tutor', 'Exam history', 'Admin dashboard']) {
+    assert.ok(source.includes(section), `Missing learning area: ${section}`);
+  }
+  for (const mode of ['login', 'register', 'forgot', 'reset']) assert.ok(authPage.includes(mode));
 });
-test('PWA manifest and service worker are present', async () => {
+
+test('PWA manifest and generated service worker registration are configured', async () => {
   const manifest = JSON.parse(await readFile(resolve(root, 'public/manifest.webmanifest'), 'utf8'));
   assert.equal(manifest.name, 'EthioPrep AI');
-  const worker = await readFile(resolve(root, 'public/sw.js'), 'utf8');
-  assert.ok(worker.includes('addEventListener'));
+  const entry = await readFile(resolve(root, 'src/main.tsx'), 'utf8');
+  assert.ok(entry.includes("register('/sw.js'"));
+  const viteConfig = await readFile(resolve(root, 'vite.config.ts'), 'utf8');
+  assert.ok(viteConfig.includes("fileName: 'sw.js'"));
+  assert.ok(viteConfig.includes('PRECACHE_URLS'));
+  assert.ok(viteConfig.includes("url.pathname.startsWith('/api/')"));
 });
