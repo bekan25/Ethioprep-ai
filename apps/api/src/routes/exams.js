@@ -111,7 +111,7 @@ router.get('/:examId/review', async (req, res, next) => {
               a.selected_option,a.is_correct
        FROM exam_session_answers a JOIN questions q ON q.id=a.question_id
        WHERE a.exam_session_id=$1
-       ORDER BY q.created_at,q.id`,
+       ORDER BY array_position((SELECT question_ids FROM exam_sessions WHERE id=$1),q.id)`,
       [req.params.examId]
     );
     return res.json({ exam: session.rows[0], answers: answers.rows });
