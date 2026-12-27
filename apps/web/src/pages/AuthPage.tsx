@@ -1,6 +1,6 @@
 import type { FormEvent } from 'react';
 
-export type AuthMode = 'login' | 'register' | 'forgot' | 'reset';
+export type AuthMode = 'login' | 'register' | 'forgot' | 'reset' | 'offline';
 
 type Props = {
   mode: AuthMode;
@@ -42,13 +42,13 @@ export default function AuthPage(props: Props) {
     <section style={{ display: 'grid', placeItems: 'center', padding: 24 }}>
       <form onSubmit={onSubmit} style={{ ...panel, width: 'min(100%,390px)', boxSizing: 'border-box' }}>
         <div style={{ fontSize: 13, color: '#3157d5', fontWeight: 800, letterSpacing: 1 }}>WELCOME TO ETHIOPREP</div>
-        <h2 style={{ fontSize: 27, margin: '8px 0 4px' }}>{mode === 'login' ? 'Sign in' : mode === 'register' ? 'Create your account' : mode === 'forgot' ? 'Reset your password' : 'Choose a new password'}</h2>
-        <p style={muted}>{mode === 'login' ? 'Continue your exam preparation.' : mode === 'register' ? 'Start your learning journey today.' : mode === 'forgot' ? 'We will email a secure reset link if an account exists.' : 'Your reset link is valid for 30 minutes.'}</p>
+        <h2 style={{ fontSize: 27, margin: '8px 0 4px' }}>{mode === 'login' ? 'Sign in' : mode === 'register' ? 'Create your account' : mode === 'forgot' ? 'Reset your password' : mode === 'offline' ? 'Continue offline' : 'Choose a new password'}</h2>
+        <p style={muted}>{mode === 'login' ? 'Continue your exam preparation.' : mode === 'register' ? 'Start your learning journey today.' : mode === 'forgot' ? 'We will email a secure reset link if an account exists.' : mode === 'offline' ? 'Enter your password to unlock this device’s saved study packs.' : 'Your reset link is valid for 30 minutes.'}</p>
         {mode === 'register' && <label style={{ display: 'block', marginTop: 16 }}>Full name<input required minLength={2} maxLength={80} value={name} onChange={e => setName(e.target.value)} style={field}/></label>}
         {mode !== 'reset' && <label style={{ display: 'block', marginTop: 16 }}>Email<input required type="email" value={email} onChange={e => setEmail(e.target.value)} style={field}/></label>}
         {mode !== 'forgot' && <label style={{ display: 'block', marginTop: 16 }}>{mode === 'reset' ? 'New password' : 'Password'}<input required minLength={mode === 'register' || mode === 'reset' ? 8 : 1} type="password" value={password} onChange={e => setPassword(e.target.value)} style={field}/></label>}
         {error && <p role="status" style={{ color: '#b42318', fontSize: 13 }}>{error}</p>}
-        <button disabled={busy} type="submit" style={{ ...button, width: '100%', marginTop: 22, opacity: busy ? 0.65 : 1 }}>{busy ? 'Please wait…' : mode === 'login' ? 'Sign in' : mode === 'register' ? 'Create account' : mode === 'forgot' ? 'Send reset link' : 'Update password'}</button>
+        <button disabled={busy} type="submit" style={{ ...button, width: '100%', marginTop: 22, opacity: busy ? 0.65 : 1 }}>{busy ? 'Please wait…' : mode === 'login' ? 'Sign in' : mode === 'register' ? 'Create account' : mode === 'forgot' ? 'Send reset link' : mode === 'offline' ? 'Unlock offline study' : 'Update password'}</button>
         {mode === 'login' && <p style={{ ...muted, textAlign: 'right', margin: '10px 0 0' }}><button type="button" onClick={() => setMode('forgot')} style={{ border: 0, background: 'none', color: '#3157d5', fontWeight: 700, cursor: 'pointer' }}>Forgot password?</button></p>}
         <p style={{ ...muted, textAlign: 'center', marginTop: 18 }}>{mode === 'login' ? 'New to EthioPrep?' : mode === 'register' ? 'Already have an account?' : 'Remembered your password?'} <button type="button" onClick={() => setMode(mode === 'login' ? 'register' : 'login')} style={{ border: 0, background: 'none', color: '#3157d5', fontWeight: 700, cursor: 'pointer' }}>{mode === 'login' ? 'Create account' : 'Sign in'}</button></p>
         <p style={{ ...muted, textAlign: 'center' }}>Admin access is assigned securely by an existing administrator.</p>
