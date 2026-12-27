@@ -58,14 +58,14 @@ function isConfiguredCloudinaryAsset(fileUrl, publicId, mimeType, cloudName) {
         segments[1] !== resourceType || segments[2] !== 'upload') return false;
 
     let assetSegments = segments.slice(3);
-    if (/^v\\d+$/.test(assetSegments[0] || '')) assetSegments = assetSegments.slice(1);
+    if (/^v\d+$/.test(assetSegments[0] || '')) assetSegments = assetSegments.slice(1);
     if (!assetSegments.length) return false;
 
     let urlPublicId = assetSegments.join('/');
     // Cloudinary may append a delivery-format extension to image URLs even when
     // the uploaded public_id has no extension.
-    if (resourceType === 'image' && !/\\.[a-z0-9]{2,5}$/i.test(publicId)) {
-      urlPublicId = urlPublicId.replace(/\\.(?:jpg|jpeg|png|webp|gif|avif)$/i, '');
+    if (resourceType === 'image' && !/\.[a-z0-9]{2,5}$/i.test(publicId)) {
+      urlPublicId = urlPublicId.replace(/\.(?:jpg|jpeg|png|webp|gif|avif)$/i, '');
     }
     return urlPublicId === publicId;
   } catch {
