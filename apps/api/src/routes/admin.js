@@ -48,6 +48,16 @@ router.post('/subjects', async (req, res, next) => {
   } catch (error) { if (error.code === '23505') return res.status(409).json({ error: 'Subject code already exists.' }); return next(error); }
 });
 
+router.patch('/subjects/:id/publish', async (req, res, next) => {
+  try {
+    const parsed = z.object({ published: z.boolean() }).safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: 'A published boolean is required.' });
+    const result = await query('UPDATE subjects SET is_published=$1 WHERE id=$2 RETURNING id,is_published', [parsed.data.published,req.params.id]);
+    if (!result.rows[0]) return res.status(404).json({ error: 'Subject not found.' });
+    return res.json({ subject: result.rows[0] });
+  } catch (error) { return next(error); }
+});
+
 router.get('/subjects/:subjectId/chapters', async (req, res, next) => {
   try {
     const result = await query('SELECT id,subject_id,name,sort_order FROM chapters WHERE subject_id=$1 ORDER BY sort_order,name', [req.params.subjectId]);
