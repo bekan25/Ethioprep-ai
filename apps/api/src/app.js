@@ -3,6 +3,7 @@ import cors from 'cors';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import { config } from './config.js';
+import { query } from './db.js';
 import authRoutes from './routes/auth.js';
 import learningRoutes from './routes/learning.js';
 import examsRoutes from './routes/exams.js';
@@ -18,7 +19,15 @@ app.use(helmet());
 app.use(cors({ origin: config.webOrigin.split(',').map(value => value.trim()), credentials: false }));
 app.use(express.json({ limit: '32kb' }));
 app.use('/api', rateLimit({ windowMs: 15 * 60 * 1000, limit: 300, standardHeaders: 'draft-7', legacyHeaders: false }));
-app.get('/api/health', (_req, res) => res.json({ status: 'ok', service: 'ethioprep-api', timestamp: new Date().toISOString() }));
+app.get('/api/health', async (_req, res) => {
+  try {
+    await query('SELECT 1');
+    return res.json({ status: 'ok', service: 'ethioprep-api', database: 'connected', timestamp: new Date().toISOString() });
+  } catch (error) {
+    console.error('Health check database failure:', error.message);
+    return res.status(503).json({ status: 'error', service: 'ethioprep-api', database: 'unavailable', timestamp: new Date().toISOString() });
+  }
+});
 app.use('/api/auth', rateLimit({ windowMs: 15 * 60 * 1000, limit: 20 }), authRoutes);
 app.use('/api/learning', learningRoutes);
 app.use('/api/exams', examsRoutes);
