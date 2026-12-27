@@ -177,23 +177,27 @@ router.post('/password-reset/request', async (req, res, next) => {
       );
       const baseUrl = config.webAppUrl.split(',')[0].trim().replace(/\/$/, '');
       const resetUrl = baseUrl + '/?resetToken=' + encodeURIComponent(rawToken);
-      const sent = await fetch('https://api.resend.com/emails', {
-        method: 'POST',
-        headers: {
-          Authorization: 'Bearer ' + config.resendApiKey,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          from: config.emailFrom,
-          to: [user.email],
-          subject: 'Reset your EthioPrep AI password',
-          html: `<p>We received a request to reset your EthioPrep AI password.</p><p><a href="${resetUrl}">Choose a new password</a></p><p>This link expires in 30 minutes and can be used once. If you did not request this, ignore this email.</p>`
-        })
-      });
-      if (!sent.ok) {
+      try {
+        const sent = await fetch('https://api.resend.com/emails', {
+          method: 'POST',
+          headers: {
+            Authorization: 'Bearer ' + config.resendApiKey,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            from: config.emailFrom,
+            to: [user.email],
+            subject: 'Reset your EthioPrep AI password',
+            html: `<p>We received a request to reset your EthioPrep AI password.</p><p><a href="${resetUrl}">Choose a new password</a></p><p>This link expires in 30 minutes and can be used once. If you did not request this, ignore this email.</p>`
+          })
+        });
+        if (!sent.ok) {
+          await query('UPDATE password_reset_tokens SET used_at=NOW() WHERE token_hash=$1', [hashToken(rawToken)]);
+          console.error('Password reset email provider returned status:', sent.status);
+        }
+      } catch (emailError) {
         await query('UPDATE password_reset_tokens SET used_at=NOW() WHERE token_hash=$1', [hashToken(rawToken)]);
-        console.error('Password reset email provider returned status:', sent.status);
-        return res.status(503).json({ error: 'Password reset email could not be sent. Please try again later.' });
+        console.error('Password reset email delivery failed:', emailError.message);
       }
     }
     return res.status(202).json({ message: 'If an account exists for that email, a password reset link will be sent.' });
