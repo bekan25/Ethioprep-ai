@@ -7,6 +7,7 @@ An Ethiopian Grade 12 university entrance examination preparation platform.
 - `apps/api`: Express API, JWT authentication, PostgreSQL/Neon.
 - `apps/api/db/schema.sql`: core users, subjects, chapters, questions and practice attempts.
 - `apps/api/db/exams.sql`: timed examination sessions and server-graded answers.
+- `apps/api/db/curriculum_questions.sql`: repeatable migration for curriculum/source metadata and editorial review.
 - `apps/api/db/seed.sql`: starter subject catalogue (subject rows only).
 
 ## Local setup
@@ -14,7 +15,7 @@ Requirements: Node.js 20+ and PostgreSQL/Neon.
 1. Copy `.env.example` to `.env`.
 2. Set `DATABASE_URL`, `WEB_ORIGIN` and a random `JWT_SECRET` with at least 32 characters.
 3. Run `npm install`.
-4. Apply `apps/api/db/schema.sql`, then `apps/api/db/exams.sql` to a development database.
+4. Apply `apps/api/db/schema.sql`, then `apps/api/db/exams.sql`, then `apps/api/db/curriculum_questions.sql` to a development database.
 5. Optionally apply `apps/api/db/seed.sql` to create the starter subject catalogue.
 6. Run `npm run dev`.
 
@@ -34,7 +35,7 @@ Sign out and sign in again to receive a token containing the administrator role.
 - Student registration, sign-in and sign-out.
 - Student progress from saved practice attempts and submitted exam answers.
 - Database-backed timed exams selected from published questions; answer correctness and score are calculated by the API, not the browser.
-- Admin-only overview, subject/chapter/question authoring, curriculum/source metadata, reviewer notes, and publish/unpublish controls. Questions remain drafts until an administrator records a review decision; only approved questions can be published.
+- Admin-only overview, subject/chapter/question authoring, curriculum/source metadata, reviewer notes, and publish/unpublish controls. Questions remain drafts until an administrator records a review decision with their own notes; only approved questions can be published. Students can review their submitted exam answers and explanations after grading.
 - Question provenance includes grade, curriculum version, language, source type and source year. `official_past_exam` labels require a source year; use them only when the official origin has been verified.
 - Exam history for each signed-in student.
 
@@ -45,6 +46,8 @@ Sign out and sign in again to receive a token containing the administrator role.
 - `npm run build` — production web build.
 
 ## Security, AI and offline status
+
+The API uses Zod `4.6.7+`; the earlier Zod 3 dependency was upgraded because the current high-severity advisory affects releases below 4.6.6. CI prints the dependency audit report for verification.
 
 AI configuration example (API server environment only): `AI_API_KEY`, `AI_MODEL=gpt-4o-mini`, `AI_BASE_URL=https://api.openai.com/v1`. Never add the key to frontend variables such as `VITE_*`.
 - Never commit credentials or API keys. Configure a strong JWT secret in the deployment environment.
