@@ -26,4 +26,6 @@ DO $$ BEGIN
     ALTER TABLE questions ADD CONSTRAINT questions_source_year_check CHECK (source_year IS NULL OR source_year BETWEEN 1990 AND 2100);
   END IF;
 END $$;
+-- Existing published questions must be reviewed again before they remain in the public bank.
+UPDATE questions SET is_published=false WHERE review_status <> 'approved';
 CREATE INDEX IF NOT EXISTS questions_review_status_idx ON questions(review_status, is_published);
