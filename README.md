@@ -34,7 +34,8 @@ Sign out and sign in again to receive a token containing the administrator role.
 - Student registration, sign-in and sign-out.
 - Student progress from saved practice attempts and submitted exam answers.
 - Database-backed timed exams selected from published questions; answer correctness and score are calculated by the API, not the browser.
-- Admin-only overview, subject/chapter/question authoring and publish/unpublish controls.
+- Admin-only overview, subject/chapter/question authoring, curriculum/source metadata, reviewer notes, and publish/unpublish controls. Questions remain drafts until an administrator records a review decision; only approved questions can be published.
+- Question provenance includes grade, curriculum version, language, source type and source year. `official_past_exam` labels require a source year; use them only when the official origin has been verified.
 - Exam history for each signed-in student.
 
 ## Scripts
@@ -50,7 +51,7 @@ AI configuration example (API server environment only): `AI_API_KEY`, `AI_MODEL=
 - The browser stores the bearer token in tab-scoped `sessionStorage`; use HTTPS in deployed environments.
 - AI tutor supports an OpenAI-compatible chat-completions provider. Configure `AI_API_KEY`, `AI_BASE_URL` and `AI_MODEL` on the API server only; requests are authenticated and rate-limited. Without a key, the API clearly returns setup-required guidance instead of pretending to generate AI answers.
 - Service-worker caching covers the app shell. Students can download published question packs into IndexedDB, practice while offline, queue attempts locally and synchronize them when connectivity returns. Offline attempts are graded only after they reach the server; question packs are limited to the first 100 questions per subject.
-- Starter content and any generated practice questions are not official past-exam questions. Verify content against the applicable Ethiopian curriculum/blueprint and label its source and year before publication.
+- Starter content and generated practice questions are not official past-exam questions. The review gate records an administrator decision but does not independently verify a curriculum or official source. Verify content against the applicable Ethiopian curriculum/blueprint and retain supporting source evidence before publication.
 
 ## Deployment
 No deployment has been configured or performed. Do not merge or deploy without explicit owner approval.
