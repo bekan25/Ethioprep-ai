@@ -11,6 +11,9 @@ import adminRoutes from './routes/admin.js';
 
 export const app = express();
 app.disable('x-powered-by');
+// Render terminates TLS at its proxy and forwards the original client IP.
+// Trust the single platform proxy so express-rate-limit can safely read X-Forwarded-For.
+app.set('trust proxy', 1);
 app.use(helmet());
 app.use(cors({ origin: config.webOrigin.split(',').map(value => value.trim()), credentials: false }));
 app.use(express.json({ limit: '32kb' }));
