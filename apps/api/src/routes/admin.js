@@ -33,7 +33,7 @@ router.get('/questions', async (req, res, next) => {
     const values = [parsed.data.limit];
     let filter = '';
     if (parsed.data.status !== 'all') { values.unshift(parsed.data.status === 'published'); filter = 'WHERE q.is_published=$1'; }
-    const result = await query(`SELECT q.id,q.prompt,q.options,q.difficulty,q.source_label,q.is_published,q.created_at,c.name AS chapter_name,s.name AS subject_name FROM questions q JOIN chapters c ON c.id=q.chapter_id JOIN subjects s ON s.id=c.subject_id ${filter} ORDER BY q.created_at DESC LIMIT $${values.length}`, values);
+    const result = await query(`SELECT q.id,q.prompt,q.options,q.difficulty,q.source_label,q.grade_level,q.curriculum_version,q.language,q.source_type,q.source_year,q.review_status,q.review_notes,q.is_published,q.created_at,c.name AS chapter_name,s.name AS subject_name FROM questions q JOIN chapters c ON c.id=q.chapter_id JOIN subjects s ON s.id=c.subject_id ${filter} ORDER BY q.created_at DESC LIMIT $${values.length}`, values);
     return res.json({ questions: result.rows });
   } catch (error) { return next(error); }
 });
@@ -76,11 +76,39 @@ router.post('/chapters', async (req, res, next) => {
 
 router.post('/questions', async (req, res, next) => {
   try {
-    const parsed = z.object({ chapterId: z.string().uuid(), prompt: z.string().trim().min(8).max(5000), options: z.array(z.string().trim().min(1).max(500)).min(2).max(6), correctOption: z.number().int().min(0).max(5), explanation: z.string().max(5000).optional(), difficulty: z.enum(['easy','medium','hard']).default('medium'), sourceLabel: z.string().trim().min(3).max(180) }).safeParse(req.body);
-    if (!parsed.success || parsed.data.correctOption >= parsed.data.options.length) return res.status(400).json({ error: 'Invalid question. Check the options and correct answer.' });
+    const parsed = z.object({
+      chapterId: z.string().uuid(), prompt: z.string().trim().min(8).max(5000),
+      options: z.array(z.string().trim().min(1).max(500)).min(2).max(6),
+      correctOption: z.number().int().min(0).max(5), explanation: z.string().max(5000).optional(),
+      difficulty: z.enum(['easy','medium','hard']).default('medium'),
+      sourceLabel: z.string().trim().min(3).max(180),
+      gradeLevel: z.number().int().min(9).max(12).default(12),
+      curriculumVersion: z.string().trim().min(3).max(80).default('Ethiopian Grade 12'),
+      language: z.enum(['en','om','am']).default('en'),
+      sourceType: z.enum(['original','official_past_exam','adapted','teacher_created']).default('original'),
+      sourceYear: z.number().int().min(1990).max(2100).nullable().optional()
+    }).safeParse(req.body);
+    if (!parsed.success || parsed.data.correctOption >= parsed.data.options.length) return res.status(400).json({ error: 'Invalid question. Check the options, metadata and correct answer.' });
     const q = parsed.data;
-    const result = await query('INSERT INTO questions (chapter_id,prompt,options,correct_option,explanation,difficulty,source_label,is_published) VALUES ($1,$2,$3,$4,$5,$6,$7,false) RETURNING id,prompt,source_label,is_published', [q.chapterId,q.prompt,JSON.stringify(q.options),q.correctOption,q.explanation || '',q.difficulty,q.sourceLabel]);
+    if (q.sourceType === 'official_past_exam' && !q.sourceYear) return res.status(400).json({ error: 'An official past-exam question must include its source year.' });
+    const result = await query(
+      'INSERT INTO questions (chapter_id,prompt,options,correct_option,explanation,difficulty,source_label,grade_level,curriculum_version,language,source_type,source_year,review_status,is_published) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,\'pending\',false) RETURNING id,prompt,source_label,grade_level,curriculum_version,language,source_type,source_year,review_status,is_published',
+      [q.chapterId,q.prompt,JSON.stringify(q.options),q.correctOption,q.explanation || '',q.difficulty,q.sourceLabel,q.gradeLevel,q.curriculumVersion,q.language,q.sourceType,q.sourceYear ?? null]
+    );
     return res.status(201).json({ question: result.rows[0] });
+  } catch (error) { return next(error); }
+});
+
+router.patch('/questions/:id/review', async (req, res, next) => {
+  try {
+    const parsed = z.object({ status: z.enum(['approved','rejected']), notes: z.string().trim().min(10).max(2000) }).safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: 'Provide an approval or rejection decision and at least 10 characters of review notes.' });
+    const result = await query(
+      'UPDATE questions SET review_status=$1,review_notes=$2,reviewed_by=$3,reviewed_at=NOW(),is_published=CASE WHEN $1=\'rejected\' THEN false ELSE is_published END WHERE id=$4 RETURNING id,review_status,review_notes,reviewed_at',
+      [parsed.data.status,parsed.data.notes,req.user.sub,req.params.id]
+    );
+    if (!result.rows[0]) return res.status(404).json({ error: 'Question not found.' });
+    return res.json({ question: result.rows[0] });
   } catch (error) { return next(error); }
 });
 
@@ -88,7 +116,13 @@ router.patch('/questions/:id/publish', async (req, res, next) => {
   try {
     const parsed = z.object({ published: z.boolean() }).safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: 'A published boolean is required.' });
-    const result = await query('UPDATE questions SET is_published=$1 WHERE id=$2 RETURNING id,is_published', [parsed.data.published,req.params.id]);
+    if (parsed.data.published) {
+      const eligible = await query("SELECT id,review_status,source_type,source_year FROM questions WHERE id=$1", [req.params.id]);
+      if (!eligible.rows[0]) return res.status(404).json({ error: 'Question not found.' });
+      if (eligible.rows[0].review_status !== 'approved') return res.status(409).json({ error: 'Question must pass editorial review before publication.' });
+      if (eligible.rows[0].source_type === 'official_past_exam' && !eligible.rows[0].source_year) return res.status(409).json({ error: 'Official past-exam source year is required before publication.' });
+    }
+    const result = await query('UPDATE questions SET is_published=$1 WHERE id=$2 RETURNING id,is_published,review_status', [parsed.data.published,req.params.id]);
     if (!result.rows[0]) return res.status(404).json({ error: 'Question not found.' });
     return res.json({ question: result.rows[0] });
   } catch (error) { return next(error); }
