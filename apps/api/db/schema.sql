@@ -36,6 +36,15 @@ CREATE TABLE IF NOT EXISTS questions (
   explanation TEXT NOT NULL DEFAULT '',
   difficulty VARCHAR(20) NOT NULL DEFAULT 'medium' CHECK (difficulty IN ('easy','medium','hard')),
   source_label VARCHAR(180) NOT NULL DEFAULT 'Practice question',
+  grade_level SMALLINT NOT NULL DEFAULT 12,
+  curriculum_version VARCHAR(80) NOT NULL DEFAULT 'Ethiopian Grade 12',
+  language VARCHAR(8) NOT NULL DEFAULT 'en',
+  source_type VARCHAR(30) NOT NULL DEFAULT 'original',
+  source_year SMALLINT,
+  review_status VARCHAR(20) NOT NULL DEFAULT 'pending',
+  reviewed_by UUID REFERENCES users(id) ON DELETE SET NULL,
+  reviewed_at TIMESTAMPTZ,
+  review_notes TEXT NOT NULL DEFAULT '',
   is_published BOOLEAN NOT NULL DEFAULT FALSE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
