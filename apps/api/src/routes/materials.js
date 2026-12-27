@@ -210,4 +210,5 @@ router.delete('/:id', requireAdmin, async (req, res, next) => {
   }
 });
 
+export { isConfiguredCloudinaryAsset };
 export default router;
