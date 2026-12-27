@@ -50,10 +50,15 @@ router.post('/attempts', requireAuth, async (req, res, next) => {
 router.get('/progress', requireAuth, async (req, res, next) => {
   try {
     const result = await query(
-      `SELECT COUNT(*)::int AS answered,
-              COUNT(*) FILTER (WHERE is_correct)::int AS correct,
+      `WITH completed AS (
+         SELECT is_correct FROM attempts WHERE user_id = $1
+         UNION ALL
+         SELECT a.is_correct FROM exam_session_answers a JOIN exam_sessions e ON e.id=a.exam_session_id
+         WHERE e.user_id=$1 AND e.status='submitted'
+       )
+       SELECT COUNT(*)::int AS answered, COUNT(*) FILTER (WHERE is_correct)::int AS correct,
               COALESCE(ROUND(100.0 * COUNT(*) FILTER (WHERE is_correct) / NULLIF(COUNT(*),0)),0)::int AS accuracy
-       FROM attempts WHERE user_id = $1`,
+       FROM completed`,
       [req.user.sub]
     );
     return res.json({ progress: result.rows[0] });
