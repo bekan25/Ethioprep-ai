@@ -1,0 +1,50 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: ethioprep_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d ethioprep_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/ethioprep_test
+      JWT_SECRET: ci-only-secret-value-at-least-32-characters-long
+      WEB_ORIGIN: http://localhost:5173
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - name: Report dependency advisories
+        run: |
+          npm audit --json > /tmp/npm-audit.json || true
+          node -e "const a=require('/tmp/npm-audit.json'); for (const [name,v] of Object.entries(a.vulnerabilities||{})) console.log(name, v.severity, 'range='+v.range, 'fix='+JSON.stringify(v.fixAvailable), 'via='+v.via.map(x=>typeof x==='string'?x:x.title).join('; ')); console.log('Counts:', JSON.stringify(a.metadata?.vulnerabilities||{})); if ((a.metadata?.vulnerabilities?.high||0)+(a.metadata?.vulnerabilities?.critical||0)>0) process.exit(1)"
+      - name: Apply test database schema
+        run: |
+          PGPASSWORD=postgres psql -h 127.0.0.1 -U postgres -d ethioprep_test -v ON_ERROR_STOP=1 -f apps/api/db/schema.sql
+          PGPASSWORD=postgres psql -h 127.0.0.1 -U postgres -d ethioprep_test -v ON_ERROR_STOP=1 -f apps/api/db/exams.sql
+          PGPASSWORD=postgres psql -h 127.0.0.1 -U postgres -d ethioprep_test -v ON_ERROR_STOP=1 -f apps/api/db/curriculum_questions.sql
+          PGPASSWORD=postgres psql -h 127.0.0.1 -U postgres -d ethioprep_test -v ON_ERROR_STOP=1 -f apps/api/db/attempt_sync.sql
+          PGPASSWORD=postgres psql -h 127.0.0.1 -U postgres -d ethioprep_test -v ON_ERROR_STOP=1 -f apps/api/db/seed.sql
+      - run: npm run typecheck
+      - run: npm run test
+      - run: npm run build
