@@ -55,6 +55,11 @@ router.post('/:examId/submit', async (req, res, next) => {
     const session = sessionResult.rows[0];
     if (!session) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'Exam not found.' }); }
     if (session.status !== 'in_progress') { await client.query('ROLLBACK'); return res.status(409).json({ error: 'This exam has already been submitted.' }); }
+    if (new Date(session.expires_at).getTime() < Date.now()) {
+      await client.query("UPDATE exam_sessions SET status='expired' WHERE id=$1", [session.id]);
+      await client.query('COMMIT');
+      return res.status(409).json({ error: 'Exam time has expired. Start a new practice exam.' });
+    }
     const allowed = new Set(session.question_ids);
     const unique = new Map();
     for (const answer of parsed.data.answers) {
