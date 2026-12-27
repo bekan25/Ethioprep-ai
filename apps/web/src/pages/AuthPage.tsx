@@ -32,8 +32,8 @@ const muted: React.CSSProperties = { color: '#718096', fontSize: 13 };
 
 export default function AuthPage(props: Props) {
   const { mode, setMode, name, setName, email, setEmail, password, setPassword, error, busy, onSubmit } = props;
-  return <div style={{ minHeight: '100vh', display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(320px,460px)', background: '#f5f7fb', fontFamily: 'Inter,system-ui,sans-serif', color: '#18243a' }}>
-    <section style={{ padding: '8vw', background: 'linear-gradient(140deg,#14284b,#3157d5)', color: '#fff', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+  return <div style={{ minHeight: '100vh', display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,320px),1fr))', background: '#f5f7fb', fontFamily: 'Inter,system-ui,sans-serif', color: '#18243a' }}>
+    <section style={{ padding: 'clamp(24px,8vw,96px)', background: 'linear-gradient(140deg,#14284b,#3157d5)', color: '#fff', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
       <div style={{ fontSize: 14, letterSpacing: 2 }}>ETHIOPREP AI · ETHIOPIA</div>
       <h1 style={{ fontSize: 'clamp(36px,5vw,64px)', lineHeight: 1.08, margin: '22px 0' }}>Your next step<br/>starts <span style={{ color: '#b9d1ff' }}>here.</span></h1>
       <p style={{ fontSize: 18, lineHeight: 1.7, maxWidth: 510, color: '#dce6ff' }}>Prepare with structured subjects, practice questions and measurable progress. Study with purpose, one topic at a time.</p>
