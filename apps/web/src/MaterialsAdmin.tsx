@@ -42,7 +42,7 @@ export default function MaterialsAdmin({token,subjects}:{token:string;subjects:S
     finally{setBusy(false);}
   }
   async function publish(item:Material){try{await api('/materials/'+item.id+'/publish',{method:'PATCH',body:JSON.stringify({published:!item.is_published})},token);setMessage('Publication status updated.');await load();}catch(e){setMessage(e instanceof Error?e.message:'Could not update publication.');}}
-  async function remove(item:Material){if(!window.confirm('Remove this material record? The Cloudinary file may remain in your account.'))return;try{await api('/materials/'+item.id,{method:'DELETE'},token);setMessage('Material record deleted.');await load();}catch(e){setMessage(e instanceof Error?e.message:'Could not delete material.');}}
+  async function remove(item:Material){if(!window.confirm('Delete this material and its Cloudinary file permanently?'))return;try{await api('/materials/'+item.id,{method:'DELETE'},token);setMessage('Material and stored file deleted.');await load();}catch(e){setMessage(e instanceof Error?e.message:'Could not delete material.');}}
   return <section style={{...card,marginTop:18}}>
     <div style={{display:'flex',justifyContent:'space-between',gap:12,flexWrap:'wrap',alignItems:'center'}}><div><h2 style={{margin:'0 0 5px'}}>Upload study document</h2><p style={{color:'#718096',fontSize:13,margin:0}}>Add textbooks, chapter notes, worksheets and presentations for Grade 12 students.</p></div><span style={{fontSize:12,color:'#087443',fontWeight:700}}>Cloudinary · Neon</span></div>
     {message&&<p role="status" style={{fontSize:13,color:message.toLowerCase().includes('successful')||message.toLowerCase().includes('updated')||message.toLowerCase().includes('deleted')?'#087443':'#b42318'}}>{message}</p>}
