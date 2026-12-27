@@ -9,6 +9,7 @@ import learningRoutes from './routes/learning.js';
 import examsRoutes from './routes/exams.js';
 import tutorRoutes from './routes/tutor.js';
 import adminRoutes from './routes/admin.js';
+import materialsRoutes from './routes/materials.js';
 
 export const app = express();
 app.disable('x-powered-by');
@@ -33,6 +34,7 @@ app.use('/api/learning', learningRoutes);
 app.use('/api/exams', examsRoutes);
 app.use('/api/tutor', rateLimit({ windowMs: 60 * 1000, limit: 12, standardHeaders: 'draft-7', legacyHeaders: false }), tutorRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/materials', materialsRoutes);
 app.use((_req, res) => res.status(404).json({ error: 'Route not found.' }));
 app.use((error, _req, res, _next) => {
   console.error(error);
