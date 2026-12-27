@@ -56,7 +56,9 @@ CREATE TABLE IF NOT EXISTS attempts (
   selected_option SMALLINT NOT NULL,
   is_correct BOOLEAN NOT NULL,
   duration_seconds INTEGER NOT NULL DEFAULT 0 CHECK (duration_seconds >= 0),
+  client_attempt_id UUID,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 CREATE INDEX IF NOT EXISTS attempts_user_created_idx ON attempts(user_id, created_at DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS attempts_user_client_id_idx ON attempts(user_id,client_attempt_id);
 CREATE INDEX IF NOT EXISTS questions_chapter_published_idx ON questions(chapter_id, is_published);
