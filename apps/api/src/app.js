@@ -20,7 +20,7 @@ app.set('trust proxy', 1);
 app.use(helmet());
 app.use(cors({ origin: config.webOrigin.split(',').map(value => value.trim()), credentials: true }));
 app.use(express.json({ limit: '32kb' }));
-app.use('/api', rateLimit({ windowMs: 15 * 60 * 1000, limit: 300, standardHeaders: 'draft-7', legacyHeaders: false }));
+app.use('/api', rateLimit({ windowMs: 15 * 60 * 1000, limit: 300, standardHeaders: 'draft-7', legacyHeaders: false, skip: req => req.path.startsWith('/auth') }));
 app.get('/api/health', async (_req, res) => {
   try {
     await query('SELECT 1');
