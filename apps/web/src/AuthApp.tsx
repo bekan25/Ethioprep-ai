@@ -27,7 +27,7 @@ export default function AuthApp(){
         sessionStorage.removeItem('ethioprep_token');
         sessionStorage.removeItem('ethioprep_user');
         setAccessToken(upgraded.token);
-        if(upgraded.user.role==='student')await saveOfflineProfile(upgraded.user).catch(()=>undefined);
+        if(upgraded.user.role==='student')await saveOfflineProfile({id:upgraded.user.id,name:upgraded.user.name,email:upgraded.user.email,role:'student'}).catch(()=>undefined);
         if(active){setToken(upgraded.token);setUser(upgraded.user);}
         return;
       }catch{
@@ -38,7 +38,7 @@ export default function AuthApp(){
     try{
       const restored=await api<{token:string;user:User}>('/auth/refresh',{method:'POST'});
       setAccessToken(restored.token);
-      if(restored.user.role==='student')await saveOfflineProfile(restored.user).catch(()=>undefined);
+      if(restored.user.role==='student')await saveOfflineProfile({id:restored.user.id,name:restored.user.name,email:restored.user.email,role:'student'}).catch(()=>undefined);
       if(active){setToken(restored.token);setUser(restored.user);}
     }catch{
       if(typeof navigator!=='undefined'&&!navigator.onLine){
@@ -50,7 +50,7 @@ export default function AuthApp(){
   restoreSession();
   return()=>{active=false;};
 },[]);
- async function submit(e:React.FormEvent){e.preventDefault();setBusy(true);setError('');try{const data=await api<{token:string;user:User}>('/auth/'+mode,{method:'POST',body:JSON.stringify(mode==='register'?{name,email,password}:{email,password})});setAccessToken(data.token);if(data.user.role==='student')await saveOfflineProfile(data.user).catch(()=>undefined);setToken(data.token);setUser(data.user);}catch(err){setError(err instanceof Error?err.message:'Unable to sign in.');}finally{setBusy(false);}}
+ async function submit(e:React.FormEvent){e.preventDefault();setBusy(true);setError('');try{const data=await api<{token:string;user:User}>('/auth/'+mode,{method:'POST',body:JSON.stringify(mode==='register'?{name,email,password}:{email,password})});setAccessToken(data.token);if(data.user.role==='student')await saveOfflineProfile({id:data.user.id,name:data.user.name,email:data.user.email,role:'student'}).catch(()=>undefined);setToken(data.token);setUser(data.user);}catch(err){setError(err instanceof Error?err.message:'Unable to sign in.');}finally{setBusy(false);}}
  function logout(){if(typeof navigator==='undefined'||navigator.onLine)api('/auth/logout',{method:'POST'}).catch(()=>undefined);setAccessToken('');clearOfflineProfile().catch(()=>undefined);setToken('');setUser(null);}
  if(!user)return <div style={{minHeight:'100vh',display:'grid',gridTemplateColumns:'minmax(0,1fr) minmax(320px,460px)',background:'#f5f7fb',fontFamily:'Inter,system-ui,sans-serif',color:'#18243a'}}><section style={{padding:'8vw',background:'linear-gradient(140deg,#14284b,#3157d5)',color:'#fff',display:'flex',flexDirection:'column',justifyContent:'center'}}><div style={{fontSize:14,letterSpacing:2}}>ETHIOPREP AI · ETHIOPIA</div><h1 style={{fontSize:'clamp(36px,5vw,64px)',lineHeight:1.08,margin:'22px 0'}}>Your next step<br/>starts <span style={{color:'#b9d1ff'}}>here.</span></h1><p style={{fontSize:18,lineHeight:1.7,maxWidth:510,color:'#dce6ff'}}>Prepare with structured subjects, practice questions and measurable progress. Study with purpose, one topic at a time.</p><div style={{marginTop:28,color:'#dce6ff'}}>English · Afaan Oromoo · አማርኛ</div></section><section style={{display:'grid',placeItems:'center',padding:24}}><form onSubmit={submit} style={{...panel,width:'min(100%,390px)',boxSizing:'border-box'}}><div style={{fontSize:13,color:'#3157d5',fontWeight:800,letterSpacing:1}}>WELCOME TO ETHIOPREP</div><h2 style={{fontSize:27,margin:'8px 0 4px'}}>{mode==='login'?'Sign in':'Create your account'}</h2><p style={muted}>{mode==='login'?'Continue your exam preparation.':'Start your learning journey today.'}</p>{mode==='register'&&<label style={{display:'block',marginTop:16}}>Full name<input required minLength={2} maxLength={80} value={name} onChange={e=>setName(e.target.value)} style={field}/></label>}<label style={{display:'block',marginTop:16}}>Email<input required type="email" value={email} onChange={e=>setEmail(e.target.value)} style={field}/></label><label style={{display:'block',marginTop:16}}>Password<input required minLength={mode==='register'?8:1} type="password" value={password} onChange={e=>setPassword(e.target.value)} style={field}/></label>{error&&<p style={{color:'#b42318',fontSize:13}}>{error}</p>}<button disabled={busy} type="submit" style={{...btn,width:'100%',marginTop:22,opacity:busy ? 0.65 : 1}}>{busy?'Please wait…':mode==='login'?'Sign in':'Create account'}</button><p style={{...muted,textAlign:'center',marginTop:18}}>{mode==='login'?'New to EthioPrep?':'Already have an account?'} <button type="button" onClick={()=>{setMode(mode==='login'?'register':'login');setError('');}} style={{border:0,background:'none',color:'#3157d5',fontWeight:700,cursor:'pointer'}}>{mode==='login'?'Create account':'Sign in'}</button></p><p style={{...muted,textAlign:'center'}}>Admin access is assigned securely by an existing administrator.</p></form></section></div>;
  return user.role==='admin'?<AdminPanel user={user} token={token} logout={logout}/>:<StudentPanel user={user} token={token} logout={logout}/>;
