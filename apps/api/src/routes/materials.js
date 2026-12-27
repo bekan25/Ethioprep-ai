@@ -12,11 +12,29 @@ const allowed = new Set([
   'application/vnd.openxmlformats-officedocument.presentationml.presentation',
   'image/jpeg', 'image/png', 'image/webp'
 ]);
-const cloud = () => ({
-  cloudName: process.env.CLOUDINARY_CLOUD_NAME || '',
-  apiKey: process.env.CLOUDINARY_API_KEY || '',
-  apiSecret: process.env.CLOUDINARY_API_SECRET || ''
-});
+const cloud = () => {
+  // Support either the standard split variables or Render's single CLOUDINARY_URL.
+  let fromUrl = {};
+  if (process.env.CLOUDINARY_URL) {
+    try {
+      const parsed = new URL(process.env.CLOUDINARY_URL);
+      if (parsed.protocol === 'cloudinary:') {
+        fromUrl = {
+          cloudName: parsed.hostname,
+          apiKey: decodeURIComponent(parsed.username),
+          apiSecret: decodeURIComponent(parsed.password)
+        };
+      }
+    } catch {
+      // Leave credentials empty so the upload endpoint returns a safe configuration error.
+    }
+  }
+  return {
+    cloudName: process.env.CLOUDINARY_CLOUD_NAME || fromUrl.cloudName || '',
+    apiKey: process.env.CLOUDINARY_API_KEY || fromUrl.apiKey || '',
+    apiSecret: process.env.CLOUDINARY_API_SECRET || fromUrl.apiSecret || ''
+  };
+};
 const sign = (params, secret) => createHash('sha1')
   .update(Object.keys(params).sort().map(key => key + '=' + params[key]).join('&') + secret)
   .digest('hex');
