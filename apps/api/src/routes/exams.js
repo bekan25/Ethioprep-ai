@@ -45,6 +45,7 @@ router.post('/', async (req, res, next) => {
 router.post('/:examId/submit', async (req, res, next) => {
   const parsed = z.object({ answers: z.array(z.object({ questionId: z.string().uuid(), selectedOption: z.number().int().min(0).max(5) })).min(1).max(100) }).safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: 'Invalid exam answers.' });
+  if (!pool) return res.status(503).json({ error: 'Database is not configured.' });
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
