@@ -3,7 +3,7 @@ import { api, setAccessToken } from './api';
 import MaterialsAdmin from './MaterialsAdmin';
 import AuthPage, { type AuthMode } from './pages/AuthPage';
 import MaterialsStudent from './MaterialsStudent';
-import { clearOfflineProfile, getOfflineProfile, listOfflinePacks, listPendingAttempts, queueOfflineAttempt, removePendingAttempt, saveOfflinePack, saveOfflineProfile, type OfflinePack } from './offline';
+import { clearOfflineProfile, getOfflineProfile, verifyOfflineProfile, listOfflinePacks, listPendingAttempts, queueOfflineAttempt, removePendingAttempt, saveOfflinePack, saveOfflineProfile, type OfflinePack } from './offline';
 
 type User={id:string;name:string;email:string;role:'student'|'admin'};
 type Subject={id:string;code:string;name:string;track:string;description:string;is_published?:boolean;chapters?:number;questions?:number};
@@ -32,7 +32,7 @@ export default function AuthApp(){
         sessionStorage.removeItem('ethioprep_token');
         sessionStorage.removeItem('ethioprep_user');
         setAccessToken(upgraded.token);
-        if(upgraded.user.role==='student')await saveOfflineProfile({id:upgraded.user.id,name:upgraded.user.name,email:upgraded.user.email,role:'student'}).catch(()=>undefined);
+        
         if(active){setToken(upgraded.token);setUser(upgraded.user);}
         return;
       }catch{
@@ -43,12 +43,12 @@ export default function AuthApp(){
     try{
       const restored=await api<{token:string;user:User}>('/auth/refresh',{method:'POST'});
       setAccessToken(restored.token);
-      if(restored.user.role==='student')await saveOfflineProfile({id:restored.user.id,name:restored.user.name,email:restored.user.email,role:'student'}).catch(()=>undefined);
+      
       if(active){setToken(restored.token);setUser(restored.user);}
     }catch{
       if(typeof navigator!=='undefined'&&!navigator.onLine){
         const cached=await getOfflineProfile().catch(()=>null);
-        if(active&&cached)setUser(cached);
+        if(active&&cached){setMode('offline');setEmail(cached.email);}
       }
     }
   }
@@ -56,6 +56,11 @@ export default function AuthApp(){
   return()=>{active=false;};
 },[]);
  async function submit(e:React.FormEvent){e.preventDefault();setBusy(true);setError('');try{
+  if(mode==='offline'){
+    const cached=await verifyOfflineProfile(email,password);
+    if(!cached){setError('The offline sign-in details are incorrect or the offline session has expired.');return;}
+    setUser(cached);setToken('');setPassword('');return;
+  }
   if(mode==='forgot'){
     const data=await api<{message:string}>('/auth/password-reset/request',{method:'POST',body:JSON.stringify({email})});
     setError(data.message);return;
@@ -66,8 +71,8 @@ export default function AuthApp(){
   }
   const data=await api<{token:string;user:User}>('/auth/'+mode,{method:'POST',body:JSON.stringify(mode==='register'?{name,email,password}:{email,password})});
   setAccessToken(data.token);
-  if(data.user.role==='student')await saveOfflineProfile({id:data.user.id,name:data.user.name,email:data.user.email,role:'student'}).catch(()=>undefined);
-  setToken(data.token);setUser(data.user);
+  if(data.user.role==='student')await saveOfflineProfile({id:data.user.id,name:data.user.name,email:data.user.email,role:'student'},password).catch(()=>undefined);
+  setToken(data.token);setUser(data.user);setPassword('');
 }catch(err){setError(err instanceof Error?err.message:'Unable to continue.');}finally{setBusy(false);}}
  function logout(){localStorage.setItem('ethioprep_logout_pending','1');if(typeof navigator==='undefined'||navigator.onLine)api('/auth/logout',{method:'POST'}).then(()=>localStorage.removeItem('ethioprep_logout_pending')).catch(()=>undefined);setAccessToken('');clearOfflineProfile().catch(()=>undefined);setToken('');setUser(null);}
  if(!user)return <AuthPage mode={mode} setMode={setMode} name={name} setName={setName} email={email} setEmail={setEmail} password={password} setPassword={setPassword} error={error} busy={busy} onSubmit={submit}/>;
