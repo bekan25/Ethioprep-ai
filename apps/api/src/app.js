@@ -46,6 +46,7 @@ const loginAccountLimiter = rateLimit({
 });
 app.use('/api/auth', authNetworkLimiter);
 app.use('/api/auth/login', loginAccountLimiter);
+app.use('/api/auth', authRoutes);
 
 app.use('/api/learning', learningRoutes);
 app.use('/api/exams', examsRoutes);
