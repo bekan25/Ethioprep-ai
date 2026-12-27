@@ -175,7 +175,7 @@ router.post('/password-reset/request', async (req, res, next) => {
         'INSERT INTO password_reset_tokens (user_id,token_hash,expires_at) VALUES ($1,$2,$3)',
         [user.id, hashToken(rawToken), expiresAt]
       );
-      const baseUrl = config.webAppUrl.split(',')[0].trim().replace(/\\/$/, '');
+      const baseUrl = config.webAppUrl.split(',')[0].trim().replace(/\/$/, '');
       const resetUrl = baseUrl + '/?resetToken=' + encodeURIComponent(rawToken);
       const sent = await fetch('https://api.resend.com/emails', {
         method: 'POST',
