@@ -34,7 +34,7 @@ router.post('/', async (req, res, next) => {
       [req.user.sub, ids, durationMinutes]
     );
     const questions = await query(
-      'SELECT id,prompt,options,difficulty,source_label FROM questions WHERE id = ANY($1::uuid[])',
+      'SELECT id,prompt,options,difficulty,source_label,grade_level,curriculum_version,language,source_type,source_year FROM questions WHERE id = ANY($1::uuid[])',
       [ids]
     );
     const byId = new Map(questions.rows.map(row => [row.id, row]));
@@ -95,6 +95,27 @@ router.post('/:examId/submit', async (req, res, next) => {
     await client.query('ROLLBACK').catch(() => {});
     return next(error);
   } finally { client.release(); }
+});
+
+
+router.get('/:examId/review', async (req, res, next) => {
+  try {
+    const session = await query(
+      "SELECT id,status,correct_count,answered_count,score FROM exam_sessions WHERE id=$1 AND user_id=$2",
+      [req.params.examId, req.user.sub]
+    );
+    if (!session.rows[0]) return res.status(404).json({ error: 'Exam not found.' });
+    if (session.rows[0].status !== 'submitted') return res.status(409).json({ error: 'Submit the exam before viewing answer explanations.' });
+    const answers = await query(
+      `SELECT q.id AS question_id,q.prompt,q.options,q.correct_option,q.explanation,q.source_label,q.grade_level,q.curriculum_version,q.language,q.source_type,q.source_year,
+              a.selected_option,a.is_correct
+       FROM exam_session_answers a JOIN questions q ON q.id=a.question_id
+       WHERE a.exam_session_id=$1
+       ORDER BY q.created_at,q.id`,
+      [req.params.examId]
+    );
+    return res.json({ exam: session.rows[0], answers: answers.rows });
+  } catch (error) { return next(error); }
 });
 
 router.get('/history', async (req, res, next) => {
