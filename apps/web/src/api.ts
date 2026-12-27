@@ -1,6 +1,7 @@
 const BASE = import.meta.env.VITE_API_URL || 'http://localhost:4000/api';
 
 let accessToken = '';
+let refreshPromise: Promise<string | null> | null = null;
 
 export function setAccessToken(token: string) {
   accessToken = token;
@@ -20,6 +21,22 @@ async function send<T>(path: string, options: RequestInit, token: string): Promi
   return { response, data };
 }
 
+async function refreshAccessToken(): Promise<string | null> {
+  if (!refreshPromise) {
+    refreshPromise = (async () => {
+      try {
+        const refreshed = await send<{ token?: string }>('/auth/refresh', { method: 'POST' }, '');
+        if (!refreshed.response.ok || !refreshed.data.token) return null;
+        accessToken = refreshed.data.token;
+        return accessToken;
+      } catch {
+        return null;
+      }
+    })().finally(() => { refreshPromise = null; });
+  }
+  return refreshPromise;
+}
+
 export async function api<T>(path: string, options: RequestInit = {}, token?: string): Promise<T> {
   let activeToken = accessToken || token || '';
   let result = await send<T>(path, options, activeToken);
@@ -28,10 +45,9 @@ export async function api<T>(path: string, options: RequestInit = {}, token?: st
   // API request; the refresh credential is an HttpOnly cookie, never JS storage.
   if (result.response.status === 401 && !path.startsWith('/auth/') &&
       typeof navigator !== 'undefined' && navigator.onLine) {
-    const refreshed = await send<{ token?: string }>('/auth/refresh', { method: 'POST' }, '');
-    if (refreshed.response.ok && refreshed.data.token) {
-      activeToken = refreshed.data.token;
-      accessToken = activeToken;
+    const refreshedToken = await refreshAccessToken();
+    if (refreshedToken) {
+      activeToken = refreshedToken;
       result = await send<T>(path, options, activeToken);
     }
   }
