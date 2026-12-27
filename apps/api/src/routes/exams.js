@@ -17,12 +17,12 @@ router.post('/', async (req, res, next) => {
     if (!parsed.success) return res.status(400).json({ error: 'Invalid exam settings.' });
     const { subjectId, questionCount, durationMinutes, difficulty } = parsed.data;
     const params = [];
-    let where = 'q.is_published = true';
+    let where = 'q.is_published = true AND s.is_published = true';
     if (subjectId) { params.push(subjectId); where += ` AND c.subject_id = $${params.length}`; }
     if (difficulty !== 'mixed') { params.push(difficulty); where += ` AND q.difficulty = $${params.length}`; }
     params.push(questionCount);
     const selected = await query(
-      `SELECT q.id FROM questions q JOIN chapters c ON c.id=q.chapter_id
+      `SELECT q.id FROM questions q JOIN chapters c ON c.id=q.chapter_id JOIN subjects s ON s.id=c.subject_id
        WHERE ${where} ORDER BY random() LIMIT $${params.length}`, params
     );
     if (selected.rows.length < 5) return res.status(409).json({ error: 'Not enough published questions for this exam. Please choose another subject or difficulty.' });
