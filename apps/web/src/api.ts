@@ -21,7 +21,7 @@ async function send<T>(path: string, options: RequestInit, token: string): Promi
 }
 
 export async function api<T>(path: string, options: RequestInit = {}, token?: string): Promise<T> {
-  let activeToken = token || accessToken;
+  let activeToken = accessToken || token || '';
   let result = await send<T>(path, options, activeToken);
 
   // Access tokens are deliberately short-lived. Refresh once on an authenticated
