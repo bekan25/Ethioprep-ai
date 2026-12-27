@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import pg from 'pg';
 import { readdir, readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
