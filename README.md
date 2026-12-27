@@ -8,7 +8,8 @@ An Ethiopian Grade 12 university entrance examination preparation platform.
 - `apps/api/db/schema.sql`: core users, subjects, chapters, questions and practice attempts.
 - `apps/api/db/exams.sql`: timed examination sessions and server-graded answers.
 - `apps/api/db/curriculum_questions.sql`: repeatable migration for curriculum/source metadata and editorial review.
-- `apps/api/db/seed.sql`: starter subject catalogue (subject rows only).
+- `apps/api/db/seed.sql`: starter subject catalogue (subject rows only), based on the current Ministry fact sheet.
+- `docs/curriculum-scope.md`: subject-scope reference and explicit limits; this is not a detailed exam blueprint.
 
 ## Local setup
 Requirements: Node.js 20+ and PostgreSQL/Neon.
@@ -54,7 +55,7 @@ AI configuration example (API server environment only): `AI_API_KEY`, `AI_MODEL=
 - The browser stores the bearer token in tab-scoped `sessionStorage`; use HTTPS in deployed environments.
 - AI tutor supports an OpenAI-compatible chat-completions provider. Configure `AI_API_KEY`, `AI_BASE_URL` and `AI_MODEL` on the API server only; requests are authenticated and rate-limited. Without a key, the API clearly returns setup-required guidance instead of pretending to generate AI answers.
 - Service-worker caching covers the app shell. Students can download published question packs into IndexedDB, practice while offline, queue attempts locally and synchronize them when connectivity returns. Offline attempts are graded only after they reach the server; question packs are limited to the first 100 questions per subject.
-- Starter content and generated practice questions are not official past-exam questions. The review gate records an administrator decision but does not independently verify a curriculum or official source. Verify content against the applicable Ethiopian curriculum/blueprint and retain supporting source evidence before publication.
+- The current starter catalogue follows the Ministry fact sheet subject streams documented in `docs/curriculum-scope.md`; it is not a detailed exam blueprint and has no verified chapter/question distribution. Starter content and generated practice questions are not official past-exam questions. The review gate records an administrator decision but does not independently verify a curriculum or official source. Verify content against the applicable Ethiopian curriculum/blueprint and retain supporting source evidence before publication.
 
 ## Deployment
 No deployment has been configured or performed. Do not merge or deploy without explicit owner approval.
