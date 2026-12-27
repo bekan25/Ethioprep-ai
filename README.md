@@ -44,10 +44,12 @@ Sign out and sign in again to receive a token containing the administrator role.
 - `npm run build` — production web build.
 
 ## Security, AI and offline status
+
+AI configuration example (API server environment only): `AI_API_KEY`, `AI_MODEL=gpt-4o-mini`, `AI_BASE_URL=https://api.openai.com/v1`. Never add the key to frontend variables such as `VITE_*`.
 - Never commit credentials or API keys. Configure a strong JWT secret in the deployment environment.
 - The browser stores the bearer token in tab-scoped `sessionStorage`; use HTTPS in deployed environments.
-- AI tutor is still setup-required until a provider adapter, key management, usage limits and safety tests are implemented.
-- Current service-worker caching covers the app shell only. Downloadable question packs, offline answer storage and conflict-safe background synchronization are not yet implemented.
+- AI tutor supports an OpenAI-compatible chat-completions provider. Configure `AI_API_KEY`, `AI_BASE_URL` and `AI_MODEL` on the API server only; requests are authenticated and rate-limited. Without a key, the API clearly returns setup-required guidance instead of pretending to generate AI answers.
+- Service-worker caching covers the app shell. Students can download published question packs into IndexedDB, practice while offline, queue attempts locally and synchronize them when connectivity returns. Offline attempts are graded only after they reach the server; question packs are limited to the first 100 questions per subject.
 - Starter content and any generated practice questions are not official past-exam questions. Verify content against the applicable Ethiopian curriculum/blueprint and label its source and year before publication.
 
 ## Deployment
