@@ -17,6 +17,11 @@ export type OfflinePack = {
   downloadedAt: string;
   questions: OfflineQuestion[];
 };
+export type OfflineProfile = {
+  id: 'current';
+  user: { id: string; name: string; email: string; role: 'student' };
+  expiresAt: string;
+};
 export type PendingAttempt = {
   id?: number;
   userId: string;
@@ -28,7 +33,7 @@ export type PendingAttempt = {
 };
 
 const DB_NAME = 'ethioprep-offline-v1';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 function openDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open(DB_NAME, DB_VERSION);
@@ -36,6 +41,7 @@ function openDb(): Promise<IDBDatabase> {
       const db = request.result;
       if (!db.objectStoreNames.contains('packs')) db.createObjectStore('packs', { keyPath: 'subjectId' });
       if (!db.objectStoreNames.contains('pendingAttempts')) db.createObjectStore('pendingAttempts', { keyPath: 'id', autoIncrement: true });
+      if (!db.objectStoreNames.contains('offlineProfile')) db.createObjectStore('offlineProfile', { keyPath: 'id' });
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error || new Error('Offline storage could not be opened.'));
@@ -81,6 +87,43 @@ export async function listPendingAttempts(): Promise<PendingAttempt[]> {
 export async function removePendingAttempt(id: number): Promise<void> {
   await withStore<void>('pendingAttempts', 'readwrite', (store, resolve, reject) => {
     const request = store.delete(id);
+    request.onsuccess = () => resolve();
+    request.onerror = () => reject(request.error);
+  });
+}
+
+export async function saveOfflineProfile(user: OfflineProfile['user']): Promise<void> {
+  const profile: OfflineProfile = {
+    id: 'current',
+    user,
+    expiresAt: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString()
+  };
+  await withStore<void>('offlineProfile', 'readwrite', (store, resolve, reject) => {
+    const request = store.put(profile);
+    request.onsuccess = () => resolve();
+    request.onerror = () => reject(request.error);
+  });
+}
+
+export async function getOfflineProfile(): Promise<OfflineProfile['user'] | null> {
+  return withStore<OfflineProfile['user'] | null>('offlineProfile', 'readwrite', (store, resolve, reject) => {
+    const request = store.get('current');
+    request.onsuccess = () => {
+      const profile = request.result as OfflineProfile | undefined;
+      if (!profile || new Date(profile.expiresAt).getTime() <= Date.now() || profile.user.role !== 'student') {
+        if (profile) store.delete('current');
+        resolve(null);
+        return;
+      }
+      resolve(profile.user);
+    };
+    request.onerror = () => reject(request.error);
+  });
+}
+
+export async function clearOfflineProfile(): Promise<void> {
+  await withStore<void>('offlineProfile', 'readwrite', (store, resolve, reject) => {
+    const request = store.delete('current');
     request.onsuccess = () => resolve();
     request.onerror = () => reject(request.error);
   });
