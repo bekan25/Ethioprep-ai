@@ -14,6 +14,7 @@ export type OfflinePack = {
 };
 export type PendingAttempt = {
   id?: number;
+  userId: string;
   questionId: string;
   selectedOption: number;
   durationSeconds: number;
