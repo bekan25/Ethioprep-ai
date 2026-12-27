@@ -60,6 +60,12 @@ test('student auth, admin authoring and server-graded exam flow persist in Postg
       assert.equal(created.status, 201);
       questionIds.push((await created.json()).question.id);
     }
+    const prematurePublish = await fetch(base + `/api/admin/questions/${questionIds[0]}/publish`, {
+      method: 'PATCH', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + adminToken },
+      body: JSON.stringify({ published: true })
+    });
+    assert.equal(prematurePublish.status, 409, 'unreviewed questions must not be publishable');
+
     for (const id of questionIds) {
       const reviewed = await fetch(base + `/api/admin/questions/${id}/review`, {
         method: 'PATCH', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + adminToken },
