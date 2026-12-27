@@ -17,7 +17,7 @@ app.disable('x-powered-by');
 // Trust the single platform proxy so express-rate-limit can safely read X-Forwarded-For.
 app.set('trust proxy', 1);
 app.use(helmet());
-app.use(cors({ origin: config.webOrigin.split(',').map(value => value.trim()), credentials: false }));
+app.use(cors({ origin: config.webOrigin.split(',').map(value => value.trim()), credentials: true }));
 app.use(express.json({ limit: '32kb' }));
 app.use('/api', rateLimit({ windowMs: 15 * 60 * 1000, limit: 300, standardHeaders: 'draft-7', legacyHeaders: false }));
 app.get('/api/health', async (_req, res) => {
