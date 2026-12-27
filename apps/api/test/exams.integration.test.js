@@ -5,7 +5,7 @@ import { pool } from '../src/db.js';
 
 after(async () => { if (pool) await pool.end(); });
 
-test('student auth, admin authoring and server-graded exam flow persist in PostgreSQL', async () => {
+test('student auth, admin authoring and server-graded exam flow persist in PostgreSQL', { skip: !pool }, async () => {
   assert.ok(pool, 'DATABASE_URL must be set for integration tests');
   const server = app.listen(0);
   const base = `http://127.0.0.1:${server.address().port}`;
