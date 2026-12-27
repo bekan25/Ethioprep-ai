@@ -12,8 +12,8 @@ const allowed = new Set([
   'application/vnd.openxmlformats-officedocument.presentationml.presentation',
   'image/jpeg', 'image/png', 'image/webp'
 ]);
+
 const cloud = () => {
-  // Support either the standard split variables or Render's single CLOUDINARY_URL.
   let fromUrl = {};
   if (process.env.CLOUDINARY_URL) {
     try {
@@ -26,7 +26,7 @@ const cloud = () => {
         };
       }
     } catch {
-      // Leave credentials empty so the upload endpoint returns a safe configuration error.
+      // Keep credentials empty; callers return a safe configuration error.
     }
   }
   return {
@@ -35,18 +35,82 @@ const cloud = () => {
     apiSecret: process.env.CLOUDINARY_API_SECRET || fromUrl.apiSecret || ''
   };
 };
+
 const sign = (params, secret) => createHash('sha1')
   .update(Object.keys(params).sort().map(key => key + '=' + params[key]).join('&') + secret)
   .digest('hex');
+
+function expectedResourceType(mimeType) {
+  return mimeType.startsWith('image/') ? 'image' : 'raw';
+}
+
+// Accept only a secure delivery URL for this exact Cloudinary cloud, resource type,
+// and public ID. A hostname suffix check alone would accept attacker-controlled hosts.
+function isConfiguredCloudinaryAsset(fileUrl, publicId, mimeType, cloudName) {
+  try {
+    const url = new URL(fileUrl);
+    if (url.protocol !== 'https:' || url.hostname !== 'res.cloudinary.com' ||
+        url.port || url.username || url.password || url.search || url.hash) return false;
+
+    const segments = url.pathname.split('/').filter(Boolean).map(decodeURIComponent);
+    const resourceType = expectedResourceType(mimeType);
+    if (segments.length < 5 || segments[0] !== cloudName ||
+        segments[1] !== resourceType || segments[2] !== 'upload') return false;
+
+    let assetSegments = segments.slice(3);
+    if (/^v\\d+$/.test(assetSegments[0] || '')) assetSegments = assetSegments.slice(1);
+    if (!assetSegments.length) return false;
+
+    let urlPublicId = assetSegments.join('/');
+    // Cloudinary may append a delivery-format extension to image URLs even when
+    // the uploaded public_id has no extension.
+    if (resourceType === 'image' && !/\\.[a-z0-9]{2,5}$/i.test(publicId)) {
+      urlPublicId = urlPublicId.replace(/\\.(?:jpg|jpeg|png|webp|gif|avif)$/i, '');
+    }
+    return urlPublicId === publicId;
+  } catch {
+    return false;
+  }
+}
+
+async function deleteCloudinaryAsset({ publicId, mimeType }) {
+  const { cloudName, apiKey, apiSecret } = cloud();
+  if (!cloudName || !apiKey || !apiSecret) {
+    throw new Error('Cloudinary storage is not configured; the material was not deleted.');
+  }
+
+  const timestamp = Math.floor(Date.now() / 1000);
+  const params = { invalidate: true, public_id: publicId, timestamp };
+  const signature = sign(params, apiSecret);
+  const body = new URLSearchParams({
+    public_id: publicId,
+    timestamp: String(timestamp),
+    invalidate: 'true',
+    api_key: apiKey,
+    signature
+  });
+  const resourceType = expectedResourceType(mimeType);
+  const response = await fetch(
+    `https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/${resourceType}/destroy`,
+    { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body }
+  );
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok || result.result !== 'ok' && result.result !== 'not found') {
+    throw new Error('Cloudinary could not delete the stored file; the material record was kept.');
+  }
+}
 
 router.use(requireAuth);
 
 router.get('/', async (req, res, next) => {
   try {
     const values = [];
-    let where = "WHERE m.is_published = true";
+    let where = 'WHERE m.is_published = true';
     if (req.user.role === 'admin') where = 'WHERE true';
-    if (req.query.subjectId) { values.push(req.query.subjectId); where += ' AND m.subject_id=$' + values.length; }
+    if (req.query.subjectId) {
+      values.push(req.query.subjectId);
+      where += ' AND m.subject_id=$' + values.length;
+    }
     const result = await query(
       `SELECT m.id,m.title,m.description,m.file_url,m.file_name,m.mime_type,m.file_size,m.is_published,m.created_at,s.name AS subject_name,c.name AS chapter_name
        FROM study_materials m JOIN subjects s ON s.id=m.subject_id LEFT JOIN chapters c ON c.id=m.chapter_id ${where}
@@ -66,7 +130,7 @@ router.post('/upload-signature', requireAdmin, (req, res) => {
   if (!allowed.has(parsed.data.mimeType)) return res.status(415).json({ error: 'Allowed files: PDF, DOCX, PPTX, JPG, PNG and WEBP.' });
   const { cloudName, apiKey, apiSecret } = cloud();
   if (!cloudName || !apiKey || !apiSecret) return res.status(503).json({ error: 'File storage is not configured. Ask the administrator to add Cloudinary environment variables.' });
-  const resourceType = parsed.data.mimeType.startsWith('image/') ? 'image' : 'raw';
+  const resourceType = expectedResourceType(parsed.data.mimeType);
   const timestamp = Math.floor(Date.now() / 1000);
   const folder = 'ethioprep/study-materials';
   const publicId = randomUUID() + (resourceType === 'raw' ? '-' + parsed.data.fileName.replace(/[^a-zA-Z0-9._-]/g, '_') : '');
@@ -96,9 +160,9 @@ router.post('/', requireAdmin, async (req, res, next) => {
     const m = parsed.data;
     if (!allowed.has(m.mimeType)) return res.status(415).json({ error: 'Unsupported file type.' });
     const { cloudName } = cloud();
-    let host;
-    try { host = new URL(m.fileUrl).hostname; } catch { return res.status(400).json({ error: 'Invalid file URL.' }); }
-    if (!cloudName || !host.endsWith('cloudinary.com')) return res.status(400).json({ error: 'The uploaded file must be hosted by the configured Cloudinary account.' });
+    if (!cloudName || !isConfiguredCloudinaryAsset(m.fileUrl, m.publicId, m.mimeType, cloudName)) {
+      return res.status(400).json({ error: 'The file URL must match the configured Cloudinary account, resource type and public ID.' });
+    }
     const subject = await query('SELECT id FROM subjects WHERE id=$1', [m.subjectId]);
     if (!subject.rows[0]) return res.status(404).json({ error: 'Subject not found.' });
     if (m.chapterId) {
@@ -127,10 +191,23 @@ router.patch('/:id/publish', requireAdmin, async (req, res, next) => {
 
 router.delete('/:id', requireAdmin, async (req, res, next) => {
   try {
-    const result = await query('DELETE FROM study_materials WHERE id=$1 RETURNING id', [req.params.id]);
-    if (!result.rows[0]) return res.status(404).json({ error: 'Material not found.' });
-    return res.json({ deleted: true });
-  } catch (error) { return next(error); }
+    const existing = await query(
+      'SELECT id,cloudinary_public_id,mime_type FROM study_materials WHERE id=$1',
+      [req.params.id]
+    );
+    const material = existing.rows[0];
+    if (!material) return res.status(404).json({ error: 'Material not found.' });
+
+    // Delete the remote asset first. If Cloudinary fails, preserve the DB record so
+    // administrators can retry instead of silently losing the reference.
+    await deleteCloudinaryAsset({ publicId: material.cloudinary_public_id, mimeType: material.mime_type });
+    const result = await query('DELETE FROM study_materials WHERE id=$1 RETURNING id', [material.id]);
+    if (!result.rows[0]) return res.status(409).json({ error: 'The material changed during deletion. Refresh and try again.' });
+    return res.json({ deleted: true, cloudinaryDeleted: true });
+  } catch (error) {
+    if (error.message?.startsWith('Cloudinary')) return res.status(502).json({ error: error.message });
+    return next(error);
+  }
 });
 
 export default router;
