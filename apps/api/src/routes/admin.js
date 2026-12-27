@@ -33,7 +33,7 @@ router.get('/questions', async (req, res, next) => {
     const values = [parsed.data.limit];
     let filter = '';
     if (parsed.data.status !== 'all') { values.unshift(parsed.data.status === 'published'); filter = 'WHERE q.is_published=$1'; }
-    const result = await query(`SELECT q.id,q.prompt,q.options,q.difficulty,q.source_label,q.grade_level,q.curriculum_version,q.language,q.source_type,q.source_year,q.review_status,q.review_notes,q.is_published,q.created_at,c.name AS chapter_name,s.name AS subject_name FROM questions q JOIN chapters c ON c.id=q.chapter_id JOIN subjects s ON s.id=c.subject_id ${filter} ORDER BY q.created_at DESC LIMIT $${values.length}`, values);
+    const result = await query(`SELECT q.id,q.prompt,q.options,q.correct_option,q.explanation,q.difficulty,q.source_label,q.grade_level,q.curriculum_version,q.language,q.source_type,q.source_year,q.review_status,q.review_notes,q.is_published,q.created_at,c.name AS chapter_name,s.name AS subject_name FROM questions q JOIN chapters c ON c.id=q.chapter_id JOIN subjects s ON s.id=c.subject_id ${filter} ORDER BY q.created_at DESC LIMIT $${values.length}`, values);
     return res.json({ questions: result.rows });
   } catch (error) { return next(error); }
 });
@@ -103,6 +103,12 @@ router.patch('/questions/:id/review', async (req, res, next) => {
   try {
     const parsed = z.object({ status: z.enum(['approved','rejected']), notes: z.string().trim().min(10).max(2000) }).safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: 'Provide an approval or rejection decision and at least 10 characters of review notes.' });
+    if (parsed.data.status === 'approved') {
+      const candidate = await query('SELECT explanation,source_type,source_year FROM questions WHERE id=$1', [req.params.id]);
+      if (!candidate.rows[0]) return res.status(404).json({ error: 'Question not found.' });
+      if ((candidate.rows[0].explanation || '').trim().length < 10) return res.status(409).json({ error: 'Add a meaningful explanation before approving this question.' });
+      if (candidate.rows[0].source_type === 'official_past_exam' && !candidate.rows[0].source_year) return res.status(409).json({ error: 'Verify and record the official exam year before approval.' });
+    }
     const result = await query(
       'UPDATE questions SET review_status=$1,review_notes=$2,reviewed_by=$3,reviewed_at=NOW(),is_published=CASE WHEN $5 THEN false ELSE is_published END WHERE id=$4 RETURNING id,review_status,review_notes,reviewed_at',
       [parsed.data.status,parsed.data.notes,req.user.sub,req.params.id,parsed.data.status === 'rejected']
