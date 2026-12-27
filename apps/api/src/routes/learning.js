@@ -14,7 +14,7 @@ router.get('/subjects', async (_req, res, next) => {
 router.get('/subjects/:subjectId/questions', async (req, res, next) => {
   try {
     const result = await query(
-      `SELECT q.id, q.prompt, q.options, q.difficulty, q.source_label, c.name AS chapter_name
+      `SELECT q.id, q.prompt, q.options, q.difficulty, q.source_label, q.grade_level, q.curriculum_version, q.language, q.source_type, q.source_year, c.name AS chapter_name
        FROM questions q JOIN chapters c ON c.id = q.chapter_id
        WHERE (c.subject_id::text = $1 OR EXISTS (SELECT 1 FROM subjects s WHERE s.id = c.subject_id AND s.code = $1))
          AND q.is_published = true
